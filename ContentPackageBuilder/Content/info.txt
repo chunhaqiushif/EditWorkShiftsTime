@@ -7,7 +7,7 @@
 外部审阅代码可以访问Github：https://github.com/chunhaqiushif/EditWorkShiftsTime
 游戏内审阅请在提示的位置展开Mod并点击反编译选项来查看代码
 
-可以设置1个工作班次的时间长度，并同步给服务器的所有人
+可以设置1个工作班次的时间长度（10~60mins），并同步给服务器的所有人
 如果发现玩家之间工作时长不一致，可以手动同步请输入指令：syncworkshifts
 
 **mod当前正在进行测试，如果有任何问题请告诉我**
@@ -23,7 +23,7 @@ Please note: using .dll files in a mod carries risks, and the game warns about t
 To review the code externally, visit GitHub: https://github.com/chunhaqiushif/EditWorkShiftsTime
 To review it in-game, expand the mod at the prompt and click the decompile option to view the code.
 
-You can set the duration of a work shift and sync it to everyone on the server.
+You can set the duration of a work shift(10~60mins) and sync it to everyone on the server.
 If you find that work durations are inconsistent among players, you can manually sync. Please enter the command: syncworkshifts
 
 The mod is currently undergoing testing; please let me know if you encounter any issues.

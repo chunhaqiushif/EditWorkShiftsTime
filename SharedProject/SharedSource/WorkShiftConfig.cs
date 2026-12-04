@@ -15,8 +15,8 @@ internal sealed class WorkShiftConfig
     /// <summary>设置项标识。</summary>
     internal static readonly Identifier LengthId = "workshift.lengthminutes".ToIdentifier();
 
-    //internal const int MinMinutes = 10;
-    internal const int MinMinutes = 1;
+    internal const int MinMinutes = 10;
+    //internal const int MinMinutes = 1;
     internal const int MaxMinutes = 60;
     internal const int DefaultMinutes = 10;
 

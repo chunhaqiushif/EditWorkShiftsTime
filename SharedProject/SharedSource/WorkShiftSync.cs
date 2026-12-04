@@ -116,13 +116,15 @@ internal static class WorkShiftSync
         if (!WorkShiftConfig.IsAllowedToChange(client))
         {
             Plugin.DebugConsole.NewMessage(
-                $"Refused work shift sync request from {client.Name}: host permission required.", Color.Red);
+                WorkShiftText.Format("workshift.cmd.refused", ("[client]", client.Name)), Color.Red);
             return;
         }
 
         int sent = Broadcast(force: true);
         Plugin.DebugConsole.NewMessage(
-            $"Work shift state force-synced to {sent} client(s) by {client.Name}.", Color.Lime);
+            WorkShiftText.Format(
+                "workshift.cmd.forcesynced", ("[client]", client.Name), ("[clients]", sent.ToString())),
+            Color.Lime);
     }
 
     /// <summary>把当前状态发给所有已进入回合的客户端；force 为 false 时只在状态变化时发送。</summary>

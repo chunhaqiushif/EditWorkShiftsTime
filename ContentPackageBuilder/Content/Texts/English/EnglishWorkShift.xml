@@ -3,4 +3,14 @@
 
   <workshift.lengthminutes>Work shift length (minutes)</workshift.lengthminutes>
   <workshift.lengthminutes.tooltip>How long one work shift lasts in real time (vanilla: 10 minutes). Longer shifts slow down world progression, mission deadlines and store refreshes. Only the host can change this in a server.</workshift.lengthminutes.tooltip>
+
+  <workshift.log.duration>Work shift duration: [minutes] minute(s)</workshift.log.duration>
+
+  <workshift.cmd.serveronly>This command only works in a server session.</workshift.cmd.serveronly>
+  <workshift.cmd.notpermitted>Only the server host can use this command.</workshift.cmd.notpermitted>
+  <workshift.cmd.requested>Requested a work shift sync from the server.</workshift.cmd.requested>
+  <workshift.cmd.nosync>Not in a running round; nothing to sync.</workshift.cmd.nosync>
+  <workshift.cmd.synced>Work shift state synced to [clients] client(s).</workshift.cmd.synced>
+  <workshift.cmd.forcesynced>Work shift state force-synced to [clients] client(s) by [client].</workshift.cmd.forcesynced>
+  <workshift.cmd.refused>Refused work shift sync request from [client]: host permission required.</workshift.cmd.refused>
 </infotexts>

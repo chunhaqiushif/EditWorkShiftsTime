@@ -17,7 +17,7 @@ public partial class Plugin : IBarotraumaPlugin
 
     public void Init()
     {
-        DebugConsole.NewMessage("Edit Work Shifts Time loaded", Color.Lime);
+        DebugConsole.NewMessage("Edit Work Shifts Duration loaded", Color.Lime);
 
         Config = new WorkShiftConfig(PluginServiceProvider.GetService<ISettingsService>());
         Config.Register();
@@ -33,13 +33,15 @@ public partial class Plugin : IBarotraumaPlugin
 
     public partial void InitProjectSpecific();
 
+    /// <summary>自身内容（含文本文件）加载完成后打印一次当前班次时长。</summary>
     public void OnContentLoaded()
     {
+        Config?.LogLoadedLength();
     }
 
     public void Dispose()
     {
         Config?.Dispose();
-        DebugConsole.NewMessage("Edit Work Shifts Time unloaded", Color.Red);
+        DebugConsole.NewMessage("Edit Work Shifts Duration unloaded", Color.Red);
     }
 }

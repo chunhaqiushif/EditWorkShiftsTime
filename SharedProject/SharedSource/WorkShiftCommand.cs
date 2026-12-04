@@ -26,11 +26,12 @@ internal static class WorkShiftCommand
 
         if (sent < 0)
         {
-            console.NewMessage("Not in a running round; nothing to sync.", Color.Yellow);
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.nosync"), Color.Yellow);
             return;
         }
 
-        console.NewMessage($"Work shift state synced to {sent} client(s).", Color.Lime);
+        console.NewMessage(
+            WorkShiftText.Format("workshift.cmd.synced", ("[clients]", sent.ToString())), Color.Lime);
     }
 #elif CLIENT
     /// <summary>客户端控制台：校验身份后请求服务端广播，单机无效。</summary>
@@ -38,18 +39,18 @@ internal static class WorkShiftCommand
     {
         if (GameMain.Client is null)
         {
-            console.NewMessage("这条指令只在服务器会话中有效。", Color.Yellow);
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.serveronly"), Color.Yellow);
             return;
         }
 
         if (!WorkShiftConfig.IsAllowedToChange(GameMain.Client.MyClient))
         {
-            console.NewMessage("仅服务器主人可以使用该指令。", Color.Red);
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.notpermitted"), Color.Red);
             return;
         }
 
         WorkShiftSync.RequestSync();
-        console.NewMessage("已请求服务端同步工作班次。", Color.Orange);
+        console.NewMessage(WorkShiftText.Get("workshift.cmd.requested"), Color.Orange);
     }
 #endif
 }

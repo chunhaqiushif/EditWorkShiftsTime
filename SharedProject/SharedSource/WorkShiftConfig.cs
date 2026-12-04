@@ -15,7 +15,8 @@ internal sealed class WorkShiftConfig
     /// <summary>设置项标识。</summary>
     internal static readonly Identifier LengthId = "workshift.lengthminutes".ToIdentifier();
 
-    internal const int MinMinutes = 10;
+    //internal const int MinMinutes = 10;
+    internal const int MinMinutes = 1;
     internal const int MaxMinutes = 60;
     internal const int DefaultMinutes = 10;
 
@@ -47,6 +48,9 @@ internal sealed class WorkShiftConfig
     /// <summary>本回合是否已按某个时长开始计时；false 表示首次定锚，直接采用当前设置。</summary>
     private bool started;
 
+    /// <summary>上次已打印的时长（分钟），避免重复输出。</summary>
+    private int loggedMinutes = -1;
+
     internal WorkShiftConfig(ISettingsService? service) => this.service = service;
 
     /// <summary>当前生效的班次长度（分钟），限制在 MinMinutes~MaxMinutes 之间。</summary>
@@ -71,7 +75,7 @@ internal sealed class WorkShiftConfig
 
     private WorkShiftIntSetting AddIntSetting(Identifier id, int defaultValue, string textKey, int min, int max)
     {
-        WorkShiftIntSetting setting = new(id, defaultValue, TextManager.Get(textKey), SaveIfAuthority)
+        WorkShiftIntSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnLengthChanged)
         {
             ShowInUI = true,
             ToolTip = TextManager.Get(textKey + ".tooltip"),
@@ -83,6 +87,38 @@ internal sealed class WorkShiftConfig
 
         service!.RegisterSetting(setting);
         return setting;
+    }
+
+    /// <summary>时长变动后：数值确实改变时打印一次，并写入磁盘。</summary>
+    private void OnLengthChanged()
+    {
+        LogLength();
+        SaveIfAuthority();
+    }
+
+    /// <summary>打印当前工作班次时长，相同数值不重复输出。</summary>
+    private void LogLength()
+    {
+        int minutes = Minutes;
+        if (minutes == loggedMinutes)
+        {
+            return;
+        }
+
+        loggedMinutes = minutes;
+        Plugin.DebugConsole.NewMessage(
+            WorkShiftText.Format("workshift.log.duration", ("[minutes]", minutes.ToString())), Color.Lime);
+    }
+
+    /// <summary>加载完成时打印一次时长；纯客户端不知道服务端的真实值，等收到下发后再打印。</summary>
+    internal void LogLoadedLength()
+    {
+        if (GameMain.NetworkMember is { IsClient: true })
+        {
+            return;
+        }
+
+        LogLength();
     }
 
     /// <summary>按当前班次长度换算本回合已推进的世界步数，语义与原版 GetElapsedWorldSteps 一致。</summary>

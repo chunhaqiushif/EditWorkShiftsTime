@@ -3,4 +3,14 @@
 
   <workshift.lengthminutes>工作班次时长（分钟）</workshift.lengthminutes>
   <workshift.lengthminutes.tooltip>现实中一个工作班次持续的时长，原版为 10 分钟。班次越长，世界推进、任务期限和商店刷新越慢。联机时仅主持人可修改。</workshift.lengthminutes.tooltip>
+
+  <workshift.log.duration>当前工作班次时长：[minutes] 分钟</workshift.log.duration>
+
+  <workshift.cmd.serveronly>这条指令只在服务器会话中有效。</workshift.cmd.serveronly>
+  <workshift.cmd.notpermitted>仅服务器主人可以使用该指令。</workshift.cmd.notpermitted>
+  <workshift.cmd.requested>已请求服务端同步工作班次。</workshift.cmd.requested>
+  <workshift.cmd.nosync>当前不在回合中，没有可同步的状态。</workshift.cmd.nosync>
+  <workshift.cmd.synced>工作班次状态已同步给 [clients] 个客户端。</workshift.cmd.synced>
+  <workshift.cmd.forcesynced>[client] 强制同步了工作班次状态，共发送给 [clients] 个客户端。</workshift.cmd.forcesynced>
+  <workshift.cmd.refused>已拒绝 [client] 的同步请求：需要主持人权限。</workshift.cmd.refused>
 </infotexts>

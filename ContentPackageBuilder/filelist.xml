@@ -1,6 +1,6 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<ContentPackage name="%ModName%">
+﻿<?xml version="1.0" encoding="utf-8"?>
+<contentpackage name="Edit work shift duration (C#)" modversion="1.0.2" steamworkshopid="3850217432">
   <Text file="%ModDir%/Content/Texts/English/EnglishWorkShift.xml" />
   <Text file="%ModDir%/Content/Texts/SimplifiedChinese/SimplifiedChineseWorkShift.xml" />
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
-</ContentPackage>
+</contentpackage>

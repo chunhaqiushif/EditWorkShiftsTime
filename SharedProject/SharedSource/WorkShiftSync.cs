@@ -6,13 +6,23 @@ using Microsoft.Xna.Framework;
 namespace EditWorkShiftsTime;
 
 /// <summary>本模组的自定义网络包头。</summary>
+/// <remarks>
+/// 包头用 <c>WriteRangedInteger</c> 按枚举取值范围编码（0~max 决定占用位数），
+/// 因此保留一个高位哨兵值固定取值范围，后续新增消息类型不会改变已用位宽。
+/// </remarks>
 internal enum WorkShiftNetHeader
 {
     /// <summary>服务端 → 客户端：当前班次状态。</summary>
-    State,
+    State = 0,
 
     /// <summary>客户端 → 服务端：请求强制同步一次。</summary>
-    SyncRequest,
+    SyncRequest = 1,
+
+    /// <summary>客户端 → 服务端：直接推进一个工作班次并重新加载关卡。</summary>
+    AdvanceShift = 2,
+
+    /// <summary>取值范围哨兵，不注册任何处理函数。</summary>
+    ReservedMax = 7,
 }
 
 /// <summary>服务端广播的当前班次状态。</summary>
@@ -74,10 +84,25 @@ internal static class WorkShiftSync
         hooks.RegisterHook<PluginGameModeUpdateDelegate>(OnGameModeUpdate);
         hooks.RegisterHook<PluginRoundStartedDelegate>(OnRoundStarted);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.SyncRequest, OnSyncRequest);
+        network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.AdvanceShift, OnAdvanceRequest);
 #elif CLIENT
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftState>(WorkShiftNetHeader.State, OnStateReceived);
         hooks.RegisterHook<PluginRoundStartedDelegate>(OnRoundStarted);
 #endif
+    }
+
+    /// <summary>推进一个工作班次并重新加载当前关卡；仅在权威端调用。</summary>
+    internal static bool AdvanceOneWorkShift()
+    {
+        CampaignMode? campaign = GameMain.GameSession?.Campaign;
+        if (campaign?.Map is null)
+        {
+            return false;
+        }
+
+        campaign.Map.ProgressWorld(campaign, CampaignMode.TransitionType.None, 1);
+        campaign.SaveAndReloadLevel();
+        return true;
     }
 
 #if CLIENT
@@ -125,6 +150,26 @@ internal static class WorkShiftSync
             WorkShiftText.Format(
                 "workshift.cmd.forcesynced", ("[client]", client.Name), ("[clients]", sent.ToString())),
             Color.Lime);
+    }
+
+    /// <summary>处理客户端的“下一工作班次”请求，权限与原版哨站建造一致。</summary>
+    private static void OnAdvanceRequest(WorkShiftSyncRequest request, Client client)
+    {
+        if (!CampaignMode.AllowedToManageCampaign(client, ClientPermissions.ManageCampaign))
+        {
+            Plugin.DebugConsole.NewMessage(
+                WorkShiftText.Format("workshift.cmd.nopermission", ("[client]", client.Name)), Color.Red);
+            return;
+        }
+
+        if (!AdvanceOneWorkShift())
+        {
+            Plugin.DebugConsole.NewMessage("Failed to advance work shift: campaign or map unavailable.", Color.Red);
+            return;
+        }
+
+        Plugin.DebugConsole.NewMessage(
+            WorkShiftText.Format("workshift.cmd.advanced", ("[client]", client.Name)), Color.Lime);
     }
 
     /// <summary>把当前状态发给所有已进入回合的客户端；force 为 false 时只在状态变化时发送。</summary>

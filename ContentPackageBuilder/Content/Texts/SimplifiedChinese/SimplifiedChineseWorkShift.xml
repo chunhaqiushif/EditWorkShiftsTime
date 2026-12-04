@@ -6,6 +6,10 @@
 
   <workshift.hud.remaining>工作班次剩余 [remaining]</workshift.hud.remaining>
 
+  <workshift.outpost.nextshift>下一工作班次</workshift.outpost.nextshift>
+  <workshift.outpost.nextshift.tooltip>立即推进一个工作班次，并重新加载当前哨站。</workshift.outpost.nextshift.tooltip>
+  <workshift.outpost.nextshift.confirm>是否进入下一个工作班次并重新加载关卡？\n注意：若站点正被入侵或袭击，推进班次可能使站点立即陷入危险！</workshift.outpost.nextshift.confirm>
+
   <workshift.log.duration>当前工作班次时长：[minutes] 分钟</workshift.log.duration>
 
   <workshift.cmd.serveronly>这条指令只在服务器会话中有效。</workshift.cmd.serveronly>
@@ -15,4 +19,6 @@
   <workshift.cmd.synced>工作班次状态已同步给 [clients] 个客户端。</workshift.cmd.synced>
   <workshift.cmd.forcesynced>[client] 强制同步了工作班次状态，共发送给 [clients] 个客户端。</workshift.cmd.forcesynced>
   <workshift.cmd.refused>已拒绝 [client] 的同步请求：需要主持人权限。</workshift.cmd.refused>
+  <workshift.cmd.advanced>[client] 推进了一个工作班次。</workshift.cmd.advanced>
+  <workshift.cmd.nopermission>[client] 缺少管理哨站的权限，已拒绝推进工作班次。</workshift.cmd.nopermission>
 </infotexts>

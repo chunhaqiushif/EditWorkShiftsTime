@@ -3,7 +3,7 @@
     <!-- 
     IMPORTANT: Don't make use of special (ie: spaces / : ; , \ < > ?) (periods "." are good) and non-english characters in the ModName.
      -->    
-    <ModName>Edit Work Shifts Duration</ModName>
+    <ModName>Edit work shift duration (C#)</ModName>
     <RepositoryURL>https://github.com/chunhaqiushif/EditWorkShiftsTime</RepositoryURL>
 
     <!-- 

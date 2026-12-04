@@ -6,6 +6,10 @@
 
   <workshift.hud.remaining>WORK SHIFT [remaining]</workshift.hud.remaining>
 
+  <workshift.outpost.nextshift>Next work shift</workshift.outpost.nextshift>
+  <workshift.outpost.nextshift.tooltip>Advance one work shift immediately and reload the current outpost.</workshift.outpost.nextshift.tooltip>
+  <workshift.outpost.nextshift.confirm>Advance to the next work shift and reload the level?\nNote: if the outpost is being invaded or attacked, advancing may put it in immediate danger!</workshift.outpost.nextshift.confirm>
+
   <workshift.log.duration>Work shift duration: [minutes] minute(s)</workshift.log.duration>
 
   <workshift.cmd.serveronly>This command only works in a server session.</workshift.cmd.serveronly>
@@ -15,4 +19,6 @@
   <workshift.cmd.synced>Work shift state synced to [clients] client(s).</workshift.cmd.synced>
   <workshift.cmd.forcesynced>Work shift state force-synced to [clients] client(s) by [client].</workshift.cmd.forcesynced>
   <workshift.cmd.refused>Refused work shift sync request from [client]: host permission required.</workshift.cmd.refused>
+  <workshift.cmd.advanced>[client] advanced one work shift.</workshift.cmd.advanced>
+  <workshift.cmd.nopermission>[client] lacks outpost management permission; advance request refused.</workshift.cmd.nopermission>
 </infotexts>

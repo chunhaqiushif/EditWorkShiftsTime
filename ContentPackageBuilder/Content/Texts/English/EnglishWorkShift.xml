@@ -1,8 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
 
   <workshift.lengthminutes>Work shift length (minutes)</workshift.lengthminutes>
   <workshift.lengthminutes.tooltip>How long one work shift lasts in real time (vanilla: 10 minutes). Longer shifts slow down world progression, mission deadlines and store refreshes. Only the host can change this in a server.</workshift.lengthminutes.tooltip>
+
+  <workshift.hud.remaining>WORK SHIFT [remaining]</workshift.hud.remaining>
 
   <workshift.log.duration>Work shift duration: [minutes] minute(s)</workshift.log.duration>
 

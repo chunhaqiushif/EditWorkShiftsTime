@@ -152,6 +152,18 @@ internal sealed class WorkShiftConfig
         return (int)MathF.Round(MathF.Max(0f, Seconds * (1f - fraction)));
     }
 
+    /// <summary>地图 HUD 用的剩余时间（秒）：联机且收到过服务端状态时直接取该值，否则按本地换算。</summary>
+    internal int GetRemainingSecondsForDisplay()
+    {
+#if CLIENT
+        if (WorkShiftSnapshot.HasValue && GameMain.NetworkMember is { IsClient: true })
+        {
+            return Math.Max(0, WorkShiftSnapshot.RemainingSeconds);
+        }
+#endif
+        return GetRemainingSeconds(GameMain.GameSession?.RoundDuration ?? 0f);
+    }
+
     internal void Dispose()
     {
         (service as IDisposable)?.Dispose();

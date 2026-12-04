@@ -1,8 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <infotexts language="Simplified Chinese" nowhitespace="true" translatedname="中文(简体)">
 
   <workshift.lengthminutes>工作班次时长（分钟）</workshift.lengthminutes>
   <workshift.lengthminutes.tooltip>现实中一个工作班次持续的时长，原版为 10 分钟。班次越长，世界推进、任务期限和商店刷新越慢。联机时仅主持人可修改。</workshift.lengthminutes.tooltip>
+
+  <workshift.hud.remaining>工作班次剩余 [remaining]</workshift.hud.remaining>
 
   <workshift.log.duration>当前工作班次时长：[minutes] 分钟</workshift.log.duration>
 

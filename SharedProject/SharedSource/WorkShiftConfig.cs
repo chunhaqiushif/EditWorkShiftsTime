@@ -15,10 +15,17 @@ internal sealed class WorkShiftConfig
     /// <summary>设置项标识。</summary>
     internal static readonly Identifier LengthId = "workshift.lengthminutes".ToIdentifier();
 
+    /// <summary>未启用作弊时的最短班次长度（分钟）。</summary>
     internal const int MinMinutes = 10;
-    //internal const int MinMinutes = 1;
+
+    /// <summary>启用作弊后允许的最短班次长度（分钟）。</summary>
+    internal const int CheatMinMinutes = 1;
+
     internal const int MaxMinutes = 60;
     internal const int DefaultMinutes = 10;
+
+    /// <summary>当前允许的最短班次长度：启用作弊时可降到 1 分钟。</summary>
+    private static int EffectiveMinMinutes => WorkShiftCommand.CheatsEnabled ? CheatMinMinutes : MinMinutes;
 
     /// <summary>
     /// 改时长后当前班次至少保留的剩余时间（分钟），0 表示不设下限。
@@ -35,6 +42,9 @@ internal sealed class WorkShiftConfig
     private readonly ISettingsService? service;
 
     private WorkShiftIntSetting? lengthSetting;
+
+    /// <summary>下限校正的重入保护（Set 会回调 OnLengthChanged）。</summary>
+    private bool enforcingMin;
 
     /// <summary>换算基准所在时刻的回合时长。</summary>
     private float baseRoundDuration;
@@ -54,7 +64,7 @@ internal sealed class WorkShiftConfig
     internal WorkShiftConfig(ISettingsService? service) => this.service = service;
 
     /// <summary>当前生效的班次长度（分钟），限制在 MinMinutes~MaxMinutes 之间。</summary>
-    internal int Minutes => Math.Clamp(lengthSetting?.Value ?? DefaultMinutes, MinMinutes, MaxMinutes);
+    internal int Minutes => Math.Clamp(lengthSetting?.Value ?? DefaultMinutes, EffectiveMinMinutes, MaxMinutes);
 
     /// <summary>当前生效的班次长度（秒）。</summary>
     internal float Seconds => Minutes * 60f;
@@ -68,30 +78,67 @@ internal sealed class WorkShiftConfig
         }
 
         lengthSetting = AddIntSetting(
-            LengthId, DefaultMinutes, "workshift.lengthminutes", MinMinutes, MaxMinutes);
+            LengthId, DefaultMinutes, "workshift.lengthminutes", EffectiveMinMinutes, MaxMinutes);
 
         service.Load();
+        EnforceMinMinutes();
+    }
+
+    /// <summary>按作弊状态校正下限：未启用作弊时把低于 10 分钟的值拉回 10 分钟。</summary>
+    internal void EnforceMinMinutes()
+    {
+        if (lengthSetting is null || enforcingMin)
+        {
+            return;
+        }
+
+        enforcingMin = true;
+        try
+        {
+            int min = EffectiveMinMinutes;
+            Point range = new(min, MaxMinutes);
+            if (lengthSetting.Range != range)
+            {
+                lengthSetting.ApplyRange(range);
+            }
+
+            if (lengthSetting.Value < min)
+            {
+                lengthSetting.Set(min);
+            }
+        }
+        finally
+        {
+            enforcingMin = false;
+        }
     }
 
     private WorkShiftIntSetting AddIntSetting(Identifier id, int defaultValue, string textKey, int min, int max)
     {
-        WorkShiftIntSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnLengthChanged)
+        WorkShiftIntSetting setting = new(
+            id, defaultValue, TextManager.Get(textKey), OnLengthChanged, EnforceMinMinutes)
         {
             ShowInUI = true,
             ToolTip = TextManager.Get(textKey + ".tooltip"),
             Range = new Point(min, max),
             StepValue = 1,
             SyncMode = SettingSyncMode.ServerAuthority,
-            IsAllowedToSet = (setting, client) => IsAllowedToChange(client),
+            IsAllowedToSet = (setting, client) =>
+            {
+                // 设置界面刷新时顺带校正下限（作弊开关变化后无需轮询）
+                EnforceMinMinutes();
+                return IsAllowedToChange(client);
+            },
         };
 
         service!.RegisterSetting(setting);
         return setting;
     }
 
-    /// <summary>时长变动后：数值确实改变时打印一次，并写入磁盘。</summary>
+    /// <summary>时长变动后：先按作弊状态校正下限，再打印并写入磁盘。</summary>
     private void OnLengthChanged()
     {
+        EnforceMinMinutes();
         LogLength();
         SaveIfAuthority();
     }
@@ -284,10 +331,38 @@ internal sealed class WorkShiftConfig
 internal sealed class WorkShiftIntSetting : IntSetting
 {
     private readonly Action onChanged;
+    private readonly Action onBeforeCreateUI;
 
-    internal WorkShiftIntSetting(Identifier identifier, int defaultValue, LocalizedString label, Action onChanged)
+    internal WorkShiftIntSetting(
+        Identifier identifier, int defaultValue, LocalizedString label, Action onChanged, Action onBeforeCreateUI)
         : base(identifier, defaultValue, label)
-        => this.onChanged = onChanged;
+    {
+        this.onChanged = onChanged;
+        this.onBeforeCreateUI = onBeforeCreateUI;
+    }
+
+#if CLIENT
+    /// <summary>构建设置界面前先校正取值范围，保证输入框拿到最新的下限。</summary>
+    public override void CreateUI()
+    {
+        onBeforeCreateUI();
+        base.CreateUI();
+    }
+
+    /// <summary>更新取值范围，并同步到已构建的输入框（输入框只构建一次，之后必须手动同步）。</summary>
+    internal void ApplyRange(Point range)
+    {
+        Range = range;
+        if (NumberInput is { } input)
+        {
+            input.MinValueInt = range.X;
+            input.MaxValueInt = range.Y;
+        }
+    }
+#else
+    /// <summary>服务端没有设置界面，只更新取值范围。</summary>
+    internal void ApplyRange(Point range) => Range = range;
+#endif
 
     public override void Set(int newValue)
     {

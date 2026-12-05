@@ -10,5 +10,6 @@ public partial class Plugin
         ISimpleHookService hooks = PluginServiceProvider.GetService<ISimpleHookService>();
         WorkShiftHud.Install(hooks);
         OutpostShiftButton.Install(hooks);
+        OutpostShiftHud.Install(hooks);
     }
 }

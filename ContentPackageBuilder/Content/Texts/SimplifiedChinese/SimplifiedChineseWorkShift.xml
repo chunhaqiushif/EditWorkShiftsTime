@@ -21,4 +21,17 @@
   <workshift.cmd.refused>已拒绝 [client] 的同步请求：需要主持人权限。</workshift.cmd.refused>
   <workshift.cmd.advanced>[client] 推进了一个工作班次。</workshift.cmd.advanced>
   <workshift.cmd.nopermission>[client] 缺少管理哨站的权限，已拒绝推进工作班次。</workshift.cmd.nopermission>
+
+  <workshift.cmd.ownnocheats>需要先启用作弊（enablecheats）才能接管哨站。</workshift.cmd.ownnocheats>
+  <workshift.cmd.owndone>已接管当前停靠的哨站。</workshift.cmd.owndone>
+  <workshift.cmd.ownfailed>无法接管哨站：当前未停靠哨站，或未启用 Home &amp; Harbor DLC。</workshift.cmd.ownfailed>
+  <workshift.cmd.ownrequested>已请求服务端接管当前哨站。</workshift.cmd.ownrequested>
+  <workshift.cmd.ownrefused>已拒绝 [client] 的哨站接管请求：需要启用作弊且具备哨站管理权限。</workshift.cmd.ownrefused>
+  <workshift.cmd.ownnopermission>你没有管理该哨站的相应权限。</workshift.cmd.ownnopermission>
+  <workshift.cmd.ownnotdocked>当前没有停靠在任何哨站。</workshift.cmd.ownnotdocked>
+
+  <workshift.cmd.researchdone>已立即完成当前研究。</workshift.cmd.researchdone>
+  <workshift.cmd.researchnone>当前没有正在进行的研究。</workshift.cmd.researchnone>
+  <workshift.cmd.researchfailed>无法完成研究：当前未拥有哨站，或未启用 Home &amp; Harbor DLC。</workshift.cmd.researchfailed>
+  <workshift.cmd.researchrequested>已请求服务端完成当前研究。</workshift.cmd.researchrequested>
 </infotexts>

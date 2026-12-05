@@ -2,6 +2,7 @@ using Barotrauma;
 using Barotrauma.Networking;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework;
+using System.Reflection;
 
 namespace EditWorkShiftsTime;
 
@@ -21,6 +22,15 @@ internal enum WorkShiftNetHeader
     /// <summary>客户端 → 服务端：直接推进一个工作班次并重新加载关卡。</summary>
     AdvanceShift = 2,
 
+    /// <summary>客户端 → 服务端：接管当前停靠的哨站。</summary>
+    TakeOverOutpost = 3,
+
+    /// <summary>服务端 → 客户端：哨站接管的处理结果。</summary>
+    TakeOverResult = 4,
+
+    /// <summary>客户端 → 服务端：立即完成当前研究。</summary>
+    UnlockResearch = 5,
+
     /// <summary>取值范围哨兵，不注册任何处理函数。</summary>
     ReservedMax = 7,
 }
@@ -32,6 +42,10 @@ internal readonly record struct WorkShiftState(int ElapsedSteps, int RemainingSe
 /// <summary>客户端发起的手动同步请求（无负载）。</summary>
 [NetworkSerialize]
 internal readonly record struct WorkShiftSyncRequest(int Reserved) : INetSerializableStruct;
+
+/// <summary>指令处理结果：Kind 0 哨站接管、1 研究解锁；Code 0 成功、1 未启用作弊、2 无权限、3 未停靠、4 执行失败、5 无进行中的研究。</summary>
+[NetworkSerialize]
+internal readonly record struct WorkShiftResult(int Kind, int Code) : INetSerializableStruct;
 
 /// <summary>客户端保存的服务端状态副本，联机时用它取代本地换算。</summary>
 internal static class WorkShiftSnapshot
@@ -85,11 +99,25 @@ internal static class WorkShiftSync
         hooks.RegisterHook<PluginRoundStartedDelegate>(OnRoundStarted);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.SyncRequest, OnSyncRequest);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.AdvanceShift, OnAdvanceRequest);
+        network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.TakeOverOutpost, OnTakeOverOutpostRequest);
+        network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.UnlockResearch, OnUnlockResearchRequest);
 #elif CLIENT
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftState>(WorkShiftNetHeader.State, OnStateReceived);
+        network.RegisterHandler<WorkShiftNetHeader, WorkShiftResult>(WorkShiftNetHeader.TakeOverResult, OnCommandResult);
         hooks.RegisterHook<PluginRoundStartedDelegate>(OnRoundStarted);
 #endif
     }
+
+    /// <summary>结果代码对应的本地化文本键；kind 0 哨站接管、1 研究解锁。</summary>
+    internal static string ResultTextKey(int kind, int code) => code switch
+    {
+        0 => kind == 1 ? "workshift.cmd.researchdone" : "workshift.cmd.owndone",
+        1 => "workshift.cmd.ownnocheats",
+        2 => "workshift.cmd.ownnopermission",
+        3 => "workshift.cmd.ownnotdocked",
+        5 => "workshift.cmd.researchnone",
+        _ => kind == 1 ? "workshift.cmd.researchfailed" : "workshift.cmd.ownfailed",
+    };
 
     /// <summary>推进一个工作班次并重新加载当前关卡；仅在权威端调用。</summary>
     internal static bool AdvanceOneWorkShift()
@@ -100,9 +128,45 @@ internal static class WorkShiftSync
             return false;
         }
 
-        campaign.Map.ProgressWorld(campaign, CampaignMode.TransitionType.None, 1);
+        GameSession session = GameMain.GameSession!;
+        float roundDuration = session.RoundDuration;
+        int elapsed = (int)MathF.Floor(
+            CampaignMode.GetElapsedWorldSteps(roundDuration, CampaignMode.TransitionType.None));
+
+        // 未满班次时把回合时长补到下一个班次边界，让关卡过渡统一推进世界：
+        // 过渡先结算任务、再推进世界，避免提前推进把当前地点的任务/事件状态改掉
+        if (elapsed < CampaignMode.MaxWorldStepsPerRound)
+        {
+            float shiftSeconds = (Plugin.Config?.Minutes ?? WorkShiftConfig.DefaultMinutes) * 60f;
+            if (!TrySetRoundDuration(session, roundDuration + shiftSeconds))
+            {
+                campaign.Map.ProgressWorld(campaign, CampaignMode.TransitionType.None, 1);
+            }
+        }
+
         campaign.SaveAndReloadLevel();
         return true;
+    }
+
+    /// <summary>回合时长只有私有 setter，需反射写入；失败时调用方退回直接推进世界。</summary>
+    private static bool TrySetRoundDuration(GameSession session, float value)
+    {
+        try
+        {
+            MethodInfo? setter = typeof(GameSession).GetProperty("RoundDuration")?.GetSetMethod(nonPublic: true);
+            if (setter is null)
+            {
+                return false;
+            }
+
+            setter.Invoke(session, new object[] { value });
+            return true;
+        }
+        catch (Exception e)
+        {
+            Plugin.DebugConsole.NewMessage("Failed to extend round duration: " + e.Message, Color.Red);
+            return false;
+        }
     }
 
 #if CLIENT
@@ -112,10 +176,18 @@ internal static class WorkShiftSync
     {
         WorkShiftSnapshot.Clear();
         Plugin.Config?.ResetRoundState();
+        Plugin.Config?.EnforceMinMinutes();
     }
 
     /// <summary>向服务端请求一次强制同步。</summary>
     internal static void RequestSync() => Plugin.GameNetwork.Send(WorkShiftNetHeader.SyncRequest, new WorkShiftSyncRequest(0));
+
+    /// <summary>服务端回传的指令处理结果。</summary>
+    private static void OnCommandResult(WorkShiftResult result)
+    {
+        Plugin.DebugConsole.NewMessage(
+            WorkShiftText.Get(ResultTextKey(result.Kind, result.Code)), result.Code == 0 ? Color.Lime : Color.Red);
+    }
 #elif SERVER
     private static int lastSteps = int.MinValue;
     private static int lastRemaining = int.MinValue;
@@ -124,6 +196,7 @@ internal static class WorkShiftSync
     private static void OnRoundStarted(GameSession gameSession)
     {
         Plugin.Config?.ResetRoundState();
+        Plugin.Config?.EnforceMinMinutes();
         lastSteps = int.MinValue;
         lastRemaining = int.MinValue;
         lastMinutes = int.MinValue;
@@ -170,6 +243,64 @@ internal static class WorkShiftSync
 
         Plugin.DebugConsole.NewMessage(
             WorkShiftText.Format("workshift.cmd.advanced", ("[client]", client.Name)), Color.Lime);
+    }
+
+    /// <summary>处理客户端的哨站接管请求：需要作弊已启用且有哨站管理权限，结果回发给请求方。</summary>
+    private static void OnTakeOverOutpostRequest(WorkShiftSyncRequest request, Client client)
+    {
+        int result = 0;
+
+        if (!WorkShiftCommand.CheatsEnabled)
+        {
+            result = 1;
+        }
+        else if (!CampaignMode.AllowedToManageCampaign(client, ClientPermissions.ManageCampaign))
+        {
+            result = 2;
+        }
+        else if (!Level.IsLoadedOutpost)
+        {
+            result = 3;
+        }
+        else if (!OutpostTakeover.TryTakeOver())
+        {
+            result = 4;
+        }
+
+        if (result != 0)
+        {
+            Plugin.DebugConsole.NewMessage(
+                $"{client.Name}: {WorkShiftText.Get(ResultTextKey(0, result))}", Color.Red);
+        }
+
+        Plugin.GameNetwork.SendToClient(client, WorkShiftNetHeader.TakeOverResult, new WorkShiftResult(0, result));
+    }
+
+    /// <summary>处理客户端的研究解锁请求：需要作弊已启用且有哨站管理权限，结果回发给请求方。</summary>
+    private static void OnUnlockResearchRequest(WorkShiftSyncRequest request, Client client)
+    {
+        int result = 0;
+
+        if (!WorkShiftCommand.CheatsEnabled)
+        {
+            result = 1;
+        }
+        else if (!CampaignMode.AllowedToManageCampaign(client, ClientPermissions.ManageCampaign))
+        {
+            result = 2;
+        }
+        else
+        {
+            result = ResearchUnlock.TryFinishCurrentResearch();
+        }
+
+        if (result != 0)
+        {
+            Plugin.DebugConsole.NewMessage(
+                $"{client.Name}: {WorkShiftText.Get(ResultTextKey(1, result))}", Color.Red);
+        }
+
+        Plugin.GameNetwork.SendToClient(client, WorkShiftNetHeader.TakeOverResult, new WorkShiftResult(1, result));
     }
 
     /// <summary>把当前状态发给所有已进入回合的客户端；force 为 false 时只在状态变化时发送。</summary>

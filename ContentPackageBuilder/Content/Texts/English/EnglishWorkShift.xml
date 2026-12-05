@@ -21,4 +21,17 @@
   <workshift.cmd.refused>Refused work shift sync request from [client]: host permission required.</workshift.cmd.refused>
   <workshift.cmd.advanced>[client] advanced one work shift.</workshift.cmd.advanced>
   <workshift.cmd.nopermission>[client] lacks outpost management permission; advance request refused.</workshift.cmd.nopermission>
+
+  <workshift.cmd.ownnocheats>Cheats must be enabled with "enablecheats" before taking over an outpost.</workshift.cmd.ownnocheats>
+  <workshift.cmd.owndone>Took over the outpost you are docked at.</workshift.cmd.owndone>
+  <workshift.cmd.ownfailed>Failed to take over the outpost: not docked at one, or the Home &amp; Harbor DLC is unavailable.</workshift.cmd.ownfailed>
+  <workshift.cmd.ownrequested>Requested the outpost takeover from the server.</workshift.cmd.ownrequested>
+  <workshift.cmd.ownrefused>Refused [client]'s outpost takeover request: cheats and outpost management permission required.</workshift.cmd.ownrefused>
+  <workshift.cmd.ownnopermission>You don't have the appropriate permissions to manage the outpost.</workshift.cmd.ownnopermission>
+  <workshift.cmd.ownnotdocked>You are not docked at any outpost.</workshift.cmd.ownnotdocked>
+
+  <workshift.cmd.researchdone>Instantly finished the current research.</workshift.cmd.researchdone>
+  <workshift.cmd.researchnone>No research is currently in progress.</workshift.cmd.researchnone>
+  <workshift.cmd.researchfailed>Failed to finish the research: you don't own an outpost, or the Home &amp; Harbor DLC is unavailable.</workshift.cmd.researchfailed>
+  <workshift.cmd.researchrequested>Requested the server to finish the current research.</workshift.cmd.researchrequested>
 </infotexts>

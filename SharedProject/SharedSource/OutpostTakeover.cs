@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using System.Reflection;
 
 namespace EditWorkShiftsTime;

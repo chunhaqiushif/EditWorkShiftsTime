@@ -145,8 +145,51 @@ internal static class WorkShiftSync
         }
 
         campaign.SaveAndReloadLevel();
+#if SERVER
+        EnsureRoundRestarted();
+#endif
         return true;
     }
+
+#if SERVER
+    /// <summary>
+    /// 关卡过渡内部只调用 GameSession.EndRound，服务器的 GameStarted 不会复位，
+    /// 导致过渡末尾的 TryStartGame 返回 GameAlreadyStarted，玩家被留在结算状态并退回大厅。
+    /// 这里在过渡结束后复核一次：仍未开新回合就复位标志并主动启动。
+    /// </summary>
+    private static void EnsureRoundRestarted()
+    {
+        CoroutineManager.StartCoroutine(WaitAndRestartRound(), "WorkShift.RestartRound");
+    }
+
+    private static IEnumerable<CoroutineStatus> WaitAndRestartRound()
+    {
+        yield return CoroutineStatus.Running;
+
+        float waited = 0f;
+        while (CoroutineManager.IsCoroutineRunning("LevelTransition") && waited < 30f)
+        {
+            waited += CoroutineManager.DeltaTime;
+            yield return CoroutineStatus.Running;
+        }
+
+        if (GameMain.Server is not { } server || !server.GameStarted)
+        {
+            yield break;
+        }
+
+        try
+        {
+            server.GetType().GetProperty("GameStarted")?.GetSetMethod(nonPublic: true)?.Invoke(server, new object[] { false });
+            object result = server.TryStartGame();
+            Plugin.DebugConsole.NewMessage($"Work shift: restarted the round ({result}).", Color.Lime);
+        }
+        catch (Exception e)
+        {
+            Plugin.DebugConsole.NewMessage("Work shift: failed to restart the round: " + e.Message, Color.Red);
+        }
+    }
+#endif
 
     /// <summary>回合时长只有私有 setter，需反射写入；失败时调用方退回直接推进世界。</summary>
     private static bool TrySetRoundDuration(GameSession session, float value)

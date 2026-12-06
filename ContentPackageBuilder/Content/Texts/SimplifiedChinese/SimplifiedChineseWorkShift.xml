@@ -34,4 +34,35 @@
   <workshift.cmd.researchnone>当前没有正在进行的研究。</workshift.cmd.researchnone>
   <workshift.cmd.researchfailed>无法完成研究：当前未拥有哨站，或未启用 Home &amp; Harbor DLC。</workshift.cmd.researchfailed>
   <workshift.cmd.researchrequested>已请求服务端完成当前研究。</workshift.cmd.researchrequested>
+
+  <workshift.cmd.waypoint.usage>用法：fixoutpostwaypoint &lt;ID...&gt; [disconnect] [retype]</workshift.cmd.waypoint.usage>
+  <workshift.cmd.waypoint.requested>已请求服务端连接这两个路径点。</workshift.cmd.waypoint.requested>
+  <workshift.cmd.waypoint.notoutpost>当前没有停靠在哨站，无法连接路径点。</workshift.cmd.waypoint.notoutpost>
+  <workshift.cmd.waypoint.notfound>找不到 ID 为 [id] 的路径点。</workshift.cmd.waypoint.notfound>
+  <workshift.cmd.waypoint.samepoint>两个参数指向同一个路径点。</workshift.cmd.waypoint.samepoint>
+  <workshift.cmd.waypoint.notinoutpost>指定的路径点不属于当前哨站。</workshift.cmd.waypoint.notinoutpost>
+  <workshift.cmd.waypoint.alreadylinked>A [a]（[posa]）与 B [b]（[posb]）原本已经连接（未新增连接，已重新判定上下文）。</workshift.cmd.waypoint.alreadylinked>
+  <workshift.cmd.waypoint.blocked>A [a]（[posa]）与 B [b]（[posb]）之间被结构阻挡，未连接。</workshift.cmd.waypoint.blocked>
+  <workshift.cmd.waypoint.linked>已连接 A [a]（[posa]）与 B [b]（[posb]）。</workshift.cmd.waypoint.linked>
+  <workshift.cmd.waypoint.context.door>[label] 路径点 [id]（[pos]）判定为门（连接点 [gap]）。</workshift.cmd.waypoint.context.door>
+  <workshift.cmd.waypoint.context.gap>[label] 路径点 [id]（[pos]）判定为开放通道（连接点 [gap]）。</workshift.cmd.waypoint.context.gap>
+  <workshift.cmd.waypoint.context.ladder>[label] 路径点 [id]（[pos]）判定为梯子。</workshift.cmd.waypoint.context.ladder>
+  <workshift.cmd.waypoint.context.stairs>[label] 路径点 [id]（[pos]）判定为楼梯。</workshift.cmd.waypoint.context.stairs>
+  <workshift.cmd.waypoint.context.ground>[label] 路径点 [id]（[pos]）判定为普通地面点。</workshift.cmd.waypoint.context.ground>
+  <workshift.cmd.waypoint.door.disabled>[label] 路径点 [id] 的连接点当前处于禁用状态（未改动）。</workshift.cmd.waypoint.door.disabled>
+  <workshift.cmd.waypoint.result.done>路径点已连接。</workshift.cmd.waypoint.result.done>
+  <workshift.cmd.waypoint.result.notfound>找不到指定的路径点。</workshift.cmd.waypoint.result.notfound>
+  <workshift.cmd.waypoint.result.notinoutpost>该路径点不属于当前哨站。</workshift.cmd.waypoint.result.notinoutpost>
+  <workshift.cmd.waypoint.result.samepoint>两个参数指向同一个路径点。</workshift.cmd.waypoint.result.samepoint>
+  <workshift.cmd.waypoint.result.blocked>两点之间被结构阻挡，未连接。</workshift.cmd.waypoint.result.blocked>
+  <workshift.cmd.waypoint.result.alreadylinked>两点已经连接。</workshift.cmd.waypoint.result.alreadylinked>
+  <workshift.cmd.waypoint.result.failed>连接失败。</workshift.cmd.waypoint.result.failed>
+
+  <workshift.cmd.waypoint.notlinked>A [a]（[posa]）与 B [b]（[posb]）原本就没有连接。</workshift.cmd.waypoint.notlinked>
+  <workshift.cmd.waypoint.disconnected>已断开 A [a]（[posa]）与 B [b]（[posb]）之间的连接。</workshift.cmd.waypoint.disconnected>
+  <workshift.cmd.waypoint.result.notlinked>两点原本没有连接。</workshift.cmd.waypoint.result.notlinked>
+  <workshift.cmd.waypoint.result.disconnected>已断开连接。</workshift.cmd.waypoint.result.disconnected>
+  <workshift.cmd.waypoint.retyped>已重新判定 [count] 个路径点的类型（连接关系未改动）。</workshift.cmd.waypoint.retyped>
+  <workshift.cmd.waypoint.result.retyped>已重新判定路径点类型。</workshift.cmd.waypoint.result.retyped>
+  <workshift.cmd.waypoint.twoonly>连接或断开需要恰好两个路径点 ID。</workshift.cmd.waypoint.twoonly>
 </infotexts>

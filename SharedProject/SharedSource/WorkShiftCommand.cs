@@ -1,18 +1,25 @@
 using Barotrauma;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework;
+using System;
+using System.Linq;
 using System.Reflection;
 
 namespace EditWorkShiftsTime;
 
-/// <summary>控制台指令：手动同步班次状态、接管当前停靠的哨站。</summary>
+/// <summary>控制台指令：同步班次状态、接管哨站、完成研究、连接哨站路径点。</summary>
 internal static class WorkShiftCommand
 {
-    internal const string CommandName = "syncworkshifts|syncworkshift";
+    internal const string CommandName = "syncworkshifts";
 
-    internal const string OwnOutpostCommandName = "ownoutpost|takeoveroutpost";
+    internal const string OwnOutpostCommandName = "ownthisoutpost";
 
-    internal const string UnlockResearchCommandName = "unlockresearch|finishresearch";
+    internal const string UnlockResearchCommandName = "finishoutpostresearchnow";
+
+    internal const string LinkWaypointCommandName = "fixoutpostwaypoint";
+
+    /// <summary>需要 enablecheats 才能执行的指令：本地直连 + 引擎级作弊校验。</summary>
+    private const CommandFlags CheatCommandFlags = CommandFlags.DoNotRelayToServer | CommandFlags.IsCheat;
 
     /// <summary>DebugConsole 类型在引用程序集里是 internal，只能反射读取。</summary>
     private static readonly FieldInfo? CheatsFlagField =
@@ -34,14 +41,50 @@ internal static class WorkShiftCommand
         console.RegisterCommand(
             command: OwnOutpostCommandName,
             helpMessage: "Take over the outpost you are docked at. Requires cheats (enablecheats).",
-            flags: CommandFlags.DoNotRelayToServer,
+            flags: CheatCommandFlags,
             onCommandExecuted: args => ExecuteOwnOutpost(console));
 
         console.RegisterCommand(
             command: UnlockResearchCommandName,
             helpMessage: "Instantly finish the research currently in progress. Requires cheats (enablecheats).",
-            flags: CommandFlags.DoNotRelayToServer,
+            flags: CheatCommandFlags,
             onCommandExecuted: args => ExecuteUnlockResearch(console));
+
+        console.RegisterCommand(
+            command: LinkWaypointCommandName,
+            helpMessage: "Link or unlink outpost waypoints by ID and re-evaluate their type (door, ladder, passage, stairs). Requires cheats (enablecheats).",
+            flags: CheatCommandFlags,
+            onCommandExecuted: args => ExecuteLinkWaypoint(console, args));
+    }
+
+    /// <summary>解析参数：整数视为路径点 ID，其余识别为 disconnect / retype。</summary>
+    private static bool TryParseArgs(string[] args, out List<int> ids, out bool disconnect, out bool retype)
+    {
+        ids = new List<int>();
+        disconnect = false;
+        retype = false;
+
+        foreach (string arg in args)
+        {
+            if (int.TryParse(arg, out int id))
+            {
+                ids.Add(id);
+            }
+            else if (arg.Equals("disconnect", StringComparison.OrdinalIgnoreCase))
+            {
+                disconnect = true;
+            }
+            else if (arg.Equals("retype", StringComparison.OrdinalIgnoreCase))
+            {
+                retype = true;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return ids.Count > 0;
     }
 
 #if SERVER
@@ -78,6 +121,42 @@ internal static class WorkShiftCommand
         int code = ResearchUnlock.TryFinishCurrentResearch();
         console.NewMessage(
             WorkShiftText.Get(WorkShiftSync.ResultTextKey(1, code)), code == 0 ? Color.Lime : Color.Yellow);
+    }
+
+    /// <summary>服务端控制台：按 ID 连接两个哨站路径点。</summary>
+    private static void ExecuteLinkWaypoint(IDebugConsole console, string[] args)
+    {
+        if (!WorkShiftCommand.CheatsEnabled)
+        {
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.ownnocheats"), Color.Yellow);
+            return;
+        }
+
+        if (!TryParseArgs(args, out List<int> ids, out bool disconnect, out bool retype))
+        {
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.usage"), Color.Yellow);
+            return;
+        }
+
+        if (retype && !disconnect)
+        {
+            OutpostWaypointLink.TryRetype(ids, console);
+            return;
+        }
+
+        if (ids.Count != 2)
+        {
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.twoonly"), Color.Yellow);
+            return;
+        }
+
+        if (disconnect)
+        {
+            OutpostWaypointLink.TryDisconnect(ids[0], ids[1], retype, console);
+            return;
+        }
+
+        OutpostWaypointLink.TryLink(ids[0], ids[1], console);
     }
 #elif CLIENT
     /// <summary>客户端控制台：单机直接接管，联机交给服务端校验。</summary>
@@ -127,6 +206,70 @@ internal static class WorkShiftCommand
         int code = ResearchUnlock.TryFinishCurrentResearch();
         console.NewMessage(
             WorkShiftText.Get(WorkShiftSync.ResultTextKey(1, code)), code == 0 ? Color.Lime : Color.Yellow);
+    }
+
+    /// <summary>客户端控制台：单机直接处理，联机交给服务端执行。</summary>
+    private static void ExecuteLinkWaypoint(IDebugConsole console, string[] args)
+    {
+        if (!TryParseArgs(args, out List<int> ids, out bool disconnect, out bool retype))
+        {
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.usage"), Color.Yellow);
+            return;
+        }
+
+        if (GameMain.Client != null)
+        {
+            if (retype && !disconnect)
+            {
+                // 重判支持任意多个点，联机时逐点请求
+                foreach (int id in ids)
+                {
+                    Plugin.GameNetwork.Send(
+                        WorkShiftNetHeader.LinkWaypoints, new WorkShiftWaypointLink(id, 0, 2));
+                }
+
+                console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.requested"), Color.Orange);
+                return;
+            }
+
+            if (ids.Count != 2)
+            {
+                console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.twoonly"), Color.Yellow);
+                return;
+            }
+
+            int flags = (disconnect ? 1 : 0) | (retype ? 2 : 0);
+            Plugin.GameNetwork.Send(
+                WorkShiftNetHeader.LinkWaypoints, new WorkShiftWaypointLink(ids[0], ids[1], flags));
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.requested"), Color.Orange);
+            return;
+        }
+
+        if (!WorkShiftCommand.CheatsEnabled)
+        {
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.ownnocheats"), Color.Yellow);
+            return;
+        }
+
+        if (retype && !disconnect)
+        {
+            OutpostWaypointLink.TryRetype(ids, console);
+            return;
+        }
+
+        if (ids.Count != 2)
+        {
+            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.twoonly"), Color.Yellow);
+            return;
+        }
+
+        if (disconnect)
+        {
+            OutpostWaypointLink.TryDisconnect(ids[0], ids[1], retype, console);
+            return;
+        }
+
+        OutpostWaypointLink.TryLink(ids[0], ids[1], console);
     }
 #endif
 

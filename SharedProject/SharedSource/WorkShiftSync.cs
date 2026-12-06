@@ -31,8 +31,11 @@ internal enum WorkShiftNetHeader
     /// <summary>客户端 → 服务端：立即完成当前研究。</summary>
     UnlockResearch = 5,
 
+    /// <summary>客户端 → 服务端：按 ID 连接两个哨站路径点。</summary>
+    LinkWaypoints = 6,
+
     /// <summary>取值范围哨兵，不注册任何处理函数。</summary>
-    ReservedMax = 7,
+    ReservedMax = 15,
 }
 
 /// <summary>服务端广播的当前班次状态。</summary>
@@ -46,6 +49,10 @@ internal readonly record struct WorkShiftSyncRequest(int Reserved) : INetSeriali
 /// <summary>指令处理结果：Kind 0 哨站接管、1 研究解锁；Code 0 成功、1 未启用作弊、2 无权限、3 未停靠、4 执行失败、5 无进行中的研究。</summary>
 [NetworkSerialize]
 internal readonly record struct WorkShiftResult(int Kind, int Code) : INetSerializableStruct;
+
+/// <summary>按 ID 连接或断开两个路径点的请求；Flags 位 0 = 断开、位 1 = 重判类型。</summary>
+[NetworkSerialize]
+internal readonly record struct WorkShiftWaypointLink(int A, int B, int Flags) : INetSerializableStruct;
 
 /// <summary>客户端保存的服务端状态副本，联机时用它取代本地换算。</summary>
 internal static class WorkShiftSnapshot
@@ -101,6 +108,7 @@ internal static class WorkShiftSync
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.AdvanceShift, OnAdvanceRequest);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.TakeOverOutpost, OnTakeOverOutpostRequest);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.UnlockResearch, OnUnlockResearchRequest);
+        network.RegisterHandler<WorkShiftNetHeader, WorkShiftWaypointLink>(WorkShiftNetHeader.LinkWaypoints, OnLinkWaypointsRequest);
 #elif CLIENT
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftState>(WorkShiftNetHeader.State, OnStateReceived);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftResult>(WorkShiftNetHeader.TakeOverResult, OnCommandResult);
@@ -108,16 +116,36 @@ internal static class WorkShiftSync
 #endif
     }
 
-    /// <summary>结果代码对应的本地化文本键；kind 0 哨站接管、1 研究解锁。</summary>
-    internal static string ResultTextKey(int kind, int code) => code switch
+    /// <summary>结果代码对应的本地化文本键；kind 0 哨站接管、1 研究解锁、2 路径点连接。</summary>
+    internal static string ResultTextKey(int kind, int code)
     {
-        0 => kind == 1 ? "workshift.cmd.researchdone" : "workshift.cmd.owndone",
-        1 => "workshift.cmd.ownnocheats",
-        2 => "workshift.cmd.ownnopermission",
-        3 => "workshift.cmd.ownnotdocked",
-        5 => "workshift.cmd.researchnone",
-        _ => kind == 1 ? "workshift.cmd.researchfailed" : "workshift.cmd.ownfailed",
-    };
+        if (kind == 2)
+        {
+            return code switch
+            {
+                0 => "workshift.cmd.waypoint.result.done",
+                1 => "workshift.cmd.waypoint.result.notfound",
+                2 => "workshift.cmd.waypoint.result.notinoutpost",
+                3 => "workshift.cmd.waypoint.result.samepoint",
+                4 => "workshift.cmd.waypoint.result.blocked",
+                5 => "workshift.cmd.waypoint.result.alreadylinked",
+                6 => "workshift.cmd.waypoint.result.notlinked",
+                7 => "workshift.cmd.waypoint.result.disconnected",
+                8 => "workshift.cmd.waypoint.result.retyped",
+                _ => "workshift.cmd.waypoint.result.failed",
+            };
+        }
+
+        return code switch
+        {
+            0 => kind == 1 ? "workshift.cmd.researchdone" : "workshift.cmd.owndone",
+            1 => "workshift.cmd.ownnocheats",
+            2 => "workshift.cmd.ownnopermission",
+            3 => "workshift.cmd.ownnotdocked",
+            5 => "workshift.cmd.researchnone",
+            _ => kind == 1 ? "workshift.cmd.researchfailed" : "workshift.cmd.ownfailed",
+        };
+    }
 
     /// <summary>推进一个工作班次并重新加载当前关卡；仅在权威端调用。</summary>
     internal static bool AdvanceOneWorkShift()
@@ -344,6 +372,39 @@ internal static class WorkShiftSync
         }
 
         Plugin.GameNetwork.SendToClient(client, WorkShiftNetHeader.TakeOverResult, new WorkShiftResult(1, result));
+    }
+
+    /// <summary>处理客户端的路径点连接请求：需要作弊已启用且有哨站管理权限，结果回发给请求方。</summary>
+    private static void OnLinkWaypointsRequest(WorkShiftWaypointLink request, Client client)
+    {
+        if (!WorkShiftCommand.CheatsEnabled
+            || !CampaignMode.AllowedToManageCampaign(client, ClientPermissions.ManageCampaign))
+        {
+            Plugin.DebugConsole.NewMessage(
+                $"{client.Name}: {WorkShiftText.Get("workshift.cmd.ownrefused")}", Color.Red);
+            Plugin.GameNetwork.SendToClient(client, WorkShiftNetHeader.TakeOverResult, new WorkShiftResult(2, 2));
+            return;
+        }
+
+        bool disconnect = (request.Flags & 1) != 0;
+        bool retype = (request.Flags & 2) != 0;
+
+        int result;
+        if (disconnect)
+        {
+            result = OutpostWaypointLink.TryDisconnect(request.A, request.B, retype, Plugin.DebugConsole);
+        }
+        else if (retype)
+        {
+            result = OutpostWaypointLink.TryRetype(
+                request.B > 0 ? new[] { request.A, request.B } : new[] { request.A }, Plugin.DebugConsole);
+        }
+        else
+        {
+            result = OutpostWaypointLink.TryLink(request.A, request.B, Plugin.DebugConsole);
+        }
+
+        Plugin.GameNetwork.SendToClient(client, WorkShiftNetHeader.TakeOverResult, new WorkShiftResult(2, result));
     }
 
     /// <summary>把当前状态发给所有已进入回合的客户端；force 为 false 时只在状态变化时发送。</summary>

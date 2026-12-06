@@ -34,4 +34,35 @@
   <workshift.cmd.researchnone>No research is currently in progress.</workshift.cmd.researchnone>
   <workshift.cmd.researchfailed>Failed to finish the research: you don't own an outpost, or the Home &amp; Harbor DLC is unavailable.</workshift.cmd.researchfailed>
   <workshift.cmd.researchrequested>Requested the server to finish the current research.</workshift.cmd.researchrequested>
+
+  <workshift.cmd.waypoint.usage>Usage: fixoutpostwaypoint &lt;ID...&gt; [disconnect] [retype]</workshift.cmd.waypoint.usage>
+  <workshift.cmd.waypoint.requested>Requested the server to link these two waypoints.</workshift.cmd.waypoint.requested>
+  <workshift.cmd.waypoint.notoutpost>Not docked at an outpost; cannot link waypoints.</workshift.cmd.waypoint.notoutpost>
+  <workshift.cmd.waypoint.notfound>No waypoint with the ID [id].</workshift.cmd.waypoint.notfound>
+  <workshift.cmd.waypoint.samepoint>Both arguments point to the same waypoint.</workshift.cmd.waypoint.samepoint>
+  <workshift.cmd.waypoint.notinoutpost>The given waypoint does not belong to the current outpost.</workshift.cmd.waypoint.notinoutpost>
+  <workshift.cmd.waypoint.alreadylinked>A [a] ([posa]) and B [b] ([posb]) were already linked (no new link added; contexts re-evaluated).</workshift.cmd.waypoint.alreadylinked>
+  <workshift.cmd.waypoint.blocked>A [a] ([posa]) and B [b] ([posb]) are blocked by a structure; not linked.</workshift.cmd.waypoint.blocked>
+  <workshift.cmd.waypoint.linked>Linked A [a] ([posa]) and B [b] ([posb]).</workshift.cmd.waypoint.linked>
+  <workshift.cmd.waypoint.context.door>[label] waypoint [id] ([pos]) evaluated as a door (gap [gap]).</workshift.cmd.waypoint.context.door>
+  <workshift.cmd.waypoint.context.gap>[label] waypoint [id] ([pos]) evaluated as an open passage (gap [gap]).</workshift.cmd.waypoint.context.gap>
+  <workshift.cmd.waypoint.context.ladder>[label] waypoint [id] ([pos]) evaluated as a ladder.</workshift.cmd.waypoint.context.ladder>
+  <workshift.cmd.waypoint.context.stairs>[label] waypoint [id] ([pos]) evaluated as stairs.</workshift.cmd.waypoint.context.stairs>
+  <workshift.cmd.waypoint.context.ground>[label] waypoint [id] ([pos]) evaluated as plain ground.</workshift.cmd.waypoint.context.ground>
+  <workshift.cmd.waypoint.door.disabled>[label] waypoint [id]: the gap is currently disabled (left unchanged).</workshift.cmd.waypoint.door.disabled>
+  <workshift.cmd.waypoint.result.done>Waypoints linked.</workshift.cmd.waypoint.result.done>
+  <workshift.cmd.waypoint.result.notfound>Waypoint not found.</workshift.cmd.waypoint.result.notfound>
+  <workshift.cmd.waypoint.result.notinoutpost>The waypoint does not belong to the current outpost.</workshift.cmd.waypoint.result.notinoutpost>
+  <workshift.cmd.waypoint.result.samepoint>Both arguments point to the same waypoint.</workshift.cmd.waypoint.result.samepoint>
+  <workshift.cmd.waypoint.result.blocked>Blocked by a structure; not linked.</workshift.cmd.waypoint.result.blocked>
+  <workshift.cmd.waypoint.result.alreadylinked>The waypoints are already linked.</workshift.cmd.waypoint.result.alreadylinked>
+  <workshift.cmd.waypoint.result.failed>Linking failed.</workshift.cmd.waypoint.result.failed>
+
+  <workshift.cmd.waypoint.notlinked>A [a] ([posa]) and B [b] ([posb]) were not linked.</workshift.cmd.waypoint.notlinked>
+  <workshift.cmd.waypoint.disconnected>Disconnected A [a] ([posa]) from B [b] ([posb]).</workshift.cmd.waypoint.disconnected>
+  <workshift.cmd.waypoint.result.notlinked>The waypoints were not linked.</workshift.cmd.waypoint.result.notlinked>
+  <workshift.cmd.waypoint.result.disconnected>Disconnected.</workshift.cmd.waypoint.result.disconnected>
+  <workshift.cmd.waypoint.retyped>Re-evaluated the type of [count] waypoint(s) (links unchanged).</workshift.cmd.waypoint.retyped>
+  <workshift.cmd.waypoint.result.retyped>Waypoint type re-evaluated.</workshift.cmd.waypoint.result.retyped>
+  <workshift.cmd.waypoint.twoonly>Linking or disconnecting needs exactly two waypoint IDs.</workshift.cmd.waypoint.twoonly>
 </infotexts>

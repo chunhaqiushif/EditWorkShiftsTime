@@ -100,6 +100,10 @@ internal static class WorkShiftSync
     internal static void Register(IGameNetwork network, ISimpleHookService hooks)
     {
         network.RegisterNetworkHeaders<WorkShiftNetHeader>();
+        DockedFuelBilling.Register();
+        ResearchShift.Register();
+        DockedFuelBilling.Register();
+        ResearchShift.Register();
 
 #if SERVER
         hooks.RegisterHook<PluginGameModeUpdateDelegate>(OnGameModeUpdate);
@@ -113,6 +117,7 @@ internal static class WorkShiftSync
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftState>(WorkShiftNetHeader.State, OnStateReceived);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftResult>(WorkShiftNetHeader.TakeOverResult, OnCommandResult);
         hooks.RegisterHook<PluginRoundStartedDelegate>(OnRoundStarted);
+        hooks.RegisterHook<PluginGameModeUpdateDelegate>(OnClientGameModeUpdate);
 #endif
     }
 
@@ -147,29 +152,16 @@ internal static class WorkShiftSync
         };
     }
 
-    /// <summary>推进一个工作班次并重新加载当前关卡；仅在权威端调用。</summary>
+    /// <summary>
+    /// 推进一个工作班次：与原版“完成建造模块”一致，只调用 SaveAndReloadLevel，
+    /// 由关卡过渡按 GetElapsedWorldSteps 统一推进世界（至少 1 步）。
+    /// </summary>
     internal static bool AdvanceOneWorkShift()
     {
         CampaignMode? campaign = GameMain.GameSession?.Campaign;
         if (campaign?.Map is null)
         {
             return false;
-        }
-
-        GameSession session = GameMain.GameSession!;
-        float roundDuration = session.RoundDuration;
-        int elapsed = (int)MathF.Floor(
-            CampaignMode.GetElapsedWorldSteps(roundDuration, CampaignMode.TransitionType.None));
-
-        // 未满班次时把回合时长补到下一个班次边界，让关卡过渡统一推进世界：
-        // 过渡先结算任务、再推进世界，避免提前推进把当前地点的任务/事件状态改掉
-        if (elapsed < CampaignMode.MaxWorldStepsPerRound)
-        {
-            float shiftSeconds = (Plugin.Config?.Minutes ?? WorkShiftConfig.DefaultMinutes) * 60f;
-            if (!TrySetRoundDuration(session, roundDuration + shiftSeconds))
-            {
-                campaign.Map.ProgressWorld(campaign, CampaignMode.TransitionType.None, 1);
-            }
         }
 
         campaign.SaveAndReloadLevel();
@@ -218,36 +210,22 @@ internal static class WorkShiftSync
         }
     }
 #endif
-
-    /// <summary>回合时长只有私有 setter，需反射写入；失败时调用方退回直接推进世界。</summary>
-    private static bool TrySetRoundDuration(GameSession session, float value)
-    {
-        try
-        {
-            MethodInfo? setter = typeof(GameSession).GetProperty("RoundDuration")?.GetSetMethod(nonPublic: true);
-            if (setter is null)
-            {
-                return false;
-            }
-
-            setter.Invoke(session, new object[] { value });
-            return true;
-        }
-        catch (Exception e)
-        {
-            Plugin.DebugConsole.NewMessage("Failed to extend round duration: " + e.Message, Color.Red);
-            return false;
-        }
-    }
-
 #if CLIENT
     private static void OnStateReceived(WorkShiftState state) => WorkShiftSnapshot.Set(state);
+
+    /// <summary>客户端每帧驱动：单机/主机负责燃料结算，纯客户端自动跳过。</summary>
+    private static void OnClientGameModeUpdate(GameMode mode, float deltaTime)
+    {
+        WorkShiftTicker.Tick(deltaTime);
+        DockedFuelBilling.Tick(deltaTime);
+    }
 
     private static void OnRoundStarted(GameSession gameSession)
     {
         WorkShiftSnapshot.Clear();
         Plugin.Config?.ResetRoundState();
         Plugin.Config?.EnforceMinMinutes();
+        DockedFuelBilling.ResetRoundState();
     }
 
     /// <summary>向服务端请求一次强制同步。</summary>
@@ -271,11 +249,14 @@ internal static class WorkShiftSync
         lastSteps = int.MinValue;
         lastRemaining = int.MinValue;
         lastMinutes = int.MinValue;
+        DockedFuelBilling.ResetRoundState();
     }
 
     /// <summary>状态发生变化时广播给所有已进入回合的客户端。</summary>
     private static void OnGameModeUpdate(GameMode mode, float deltaTime)
     {
+        WorkShiftTicker.Tick(deltaTime);
+        DockedFuelBilling.Tick(deltaTime);
         Broadcast(force: false);
     }
 

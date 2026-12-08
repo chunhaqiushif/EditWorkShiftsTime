@@ -11,5 +11,7 @@ public partial class Plugin
         WorkShiftHud.Install(hooks);
         OutpostShiftButton.Install(hooks);
         OutpostShiftHud.Install(hooks);
+        PluginSettingsUI.Install(Config);
+        PluginSettingsUI.Install(Config);
     }
 }

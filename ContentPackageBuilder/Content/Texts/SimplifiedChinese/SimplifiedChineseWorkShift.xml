@@ -65,4 +65,16 @@
   <workshift.cmd.waypoint.retyped>已重新判定 [count] 个路径点的类型（连接关系未改动）。</workshift.cmd.waypoint.retyped>
   <workshift.cmd.waypoint.result.retyped>已重新判定路径点类型。</workshift.cmd.waypoint.result.retyped>
   <workshift.cmd.waypoint.twoonly>连接或断开需要恰好两个路径点 ID。</workshift.cmd.waypoint.twoonly>
+  <workshift.fuelbilling>停靠燃料按班次结算</workshift.fuelbilling>
+  <workshift.fuelbilling.tooltip>开启后，己方哨站的反应堆与乙醇发电机不再连续消耗，改为每个工作班次结算一次；潜艇对接期间该笔结算会乘以下方的潜艇消耗补偿倍率。</workshift.fuelbilling.tooltip>
+  <workshift.fuelcompensation>潜艇消耗补偿倍率</workshift.fuelcompensation>
+  <workshift.fuelcompensation.tooltip>仅在潜艇对接己方哨站时生效：1.00 表示不做补偿，1.05 表示在哨站基础消耗上补 5%。范围 1.00–2.00，步进 0.05。</workshift.fuelcompensation.tooltip>
+  <workshift.settings.title>工作班次设置</workshift.settings.title>
+  <workshift.settings.readonly>你没有修改模组设置的权限，当前为只读。</workshift.settings.readonly>
+  <workshift.settings.title.fuel>哨站燃料设置</workshift.settings.title.fuel>
+  <workshift.settings.readonly.fuel>你没有修改模组设置的权限，当前为只读。</workshift.settings.readonly.fuel>
+  <workshift.settings.blank></workshift.settings.blank>
+  <workshift.log.reactorfuel>反应堆消耗燃料 [change]。</workshift.log.reactorfuel>
+  <workshift.log.ethanol>乙醇发电机消耗酒精 [change]。</workshift.log.ethanol>
+  <workshift.settings.apply.tooltip>把页面上的改动写入设置，写入后立即生效。</workshift.settings.apply.tooltip>
 </infotexts>

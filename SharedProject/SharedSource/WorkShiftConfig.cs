@@ -15,6 +15,22 @@ internal sealed class WorkShiftConfig
     /// <summary>设置项标识。</summary>
     internal static readonly Identifier LengthId = "workshift.lengthminutes".ToIdentifier();
 
+    /// <summary>停靠燃料按班次结算的开关。</summary>
+    internal static readonly Identifier BillingId = "workshift.fuelbilling".ToIdentifier();
+
+    /// <summary>潜艇消耗补偿倍率。</summary>
+    internal static readonly Identifier CompensationId = "workshift.fuelcompensation".ToIdentifier();
+
+    /// <summary>船员生成在潜艇内的开关。</summary>
+    internal static readonly Identifier CrewInSubId = "workshift.crewinsub".ToIdentifier();
+
+    /// <summary>研究进度按班次结算的开关。</summary>
+    internal static readonly Identifier ResearchPerShiftId = "workshift.researchpershift".ToIdentifier();
+
+    internal const float MinCompensation = 1f;
+    internal const float MaxCompensation = 2f;
+    internal const float DefaultCompensation = 1.05f;
+
     /// <summary>未启用作弊时的最短班次长度（分钟）。</summary>
     internal const int MinMinutes = 10;
 
@@ -43,6 +59,14 @@ internal sealed class WorkShiftConfig
 
     private WorkShiftIntSetting? lengthSetting;
 
+    private WorkShiftBoolSetting? billingSetting;
+
+    private WorkShiftFloatSetting? compensationSetting;
+
+    private WorkShiftBoolSetting? crewInSubSetting;
+
+    private WorkShiftBoolSetting? researchPerShiftSetting;
+
     /// <summary>下限校正的重入保护（Set 会回调 OnLengthChanged）。</summary>
     private bool enforcingMin;
 
@@ -63,11 +87,41 @@ internal sealed class WorkShiftConfig
 
     internal WorkShiftConfig(ISettingsService? service) => this.service = service;
 
+    /// <summary>设置服务，自绘界面用于挂 OverrideUI。</summary>
+    internal ISettingsService? Service => service;
+
+    /// <summary>按标识取已注册的设置项。</summary>
+    internal ISetting? Find(Identifier id)
+    {
+        if (lengthSetting?.Identifier == id) { return lengthSetting; }
+        if (billingSetting?.Identifier == id) { return billingSetting; }
+        if (compensationSetting?.Identifier == id) { return compensationSetting; }
+        if (crewInSubSetting?.Identifier == id) { return crewInSubSetting; }
+        if (researchPerShiftSetting?.Identifier == id) { return researchPerShiftSetting; }
+        return null;
+    }
+
     /// <summary>当前生效的班次长度（分钟），限制在 MinMinutes~MaxMinutes 之间。</summary>
     internal int Minutes => Math.Clamp(lengthSetting?.Value ?? DefaultMinutes, EffectiveMinMinutes, MaxMinutes);
 
     /// <summary>当前生效的班次长度（秒）。</summary>
     internal float Seconds => Minutes * 60f;
+
+    /// <summary>停靠燃料按班次结算是否开启。</summary>
+    internal bool FuelBillingEnabled => billingSetting?.Value ?? false;
+
+    /// <summary>船员是否生成在潜艇内。</summary>
+    internal bool CrewSpawnsInSub => crewInSubSetting?.Value ?? false;
+
+    /// <summary>研究进度是否按工作班次结算。</summary>
+    internal bool ResearchBilledPerShift => researchPerShiftSetting?.Value ?? false;
+
+    /// <summary>是否处于巡回（回合）进行中；为真时研究开关不允许修改。</summary>
+    internal static bool IsRoundRunning => GameMain.GameSession is { IsRunning: true };
+
+    /// <summary>潜艇消耗补偿倍率（仅对接期间生效）。</summary>
+    internal float FuelCompensation
+        => Math.Clamp(compensationSetting?.Value ?? DefaultCompensation, MinCompensation, MaxCompensation);
 
     internal void Register()
     {
@@ -80,8 +134,46 @@ internal sealed class WorkShiftConfig
         lengthSetting = AddIntSetting(
             LengthId, DefaultMinutes, "workshift.lengthminutes", EffectiveMinMinutes, MaxMinutes);
 
+        billingSetting = AddBoolSetting(BillingId, false, "workshift.fuelbilling");
+        crewInSubSetting = AddBoolSetting(CrewInSubId, false, "workshift.crewinsub");
+        researchPerShiftSetting = AddBoolSetting(ResearchPerShiftId, false, "workshift.researchpershift", lockDuringRound: true);
+        compensationSetting = AddFloatSetting(CompensationId, DefaultCompensation, "workshift.fuelcompensation");
+
         service.Load();
         EnforceMinMinutes();
+    }
+
+    /// <summary>布尔设置：值变动后落盘；lockDuringRound 为真时仅巡回开始前可改。</summary>
+    private WorkShiftBoolSetting AddBoolSetting(Identifier id, bool defaultValue, string textKey, bool lockDuringRound = false)
+    {
+        WorkShiftBoolSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnBillingChanged)
+        {
+            ShowInUI = false,
+            ToolTip = TextManager.Get(textKey + ".tooltip"),
+            SyncMode = SettingSyncMode.ServerAuthority,
+            IsAllowedToSet = (setting, client) => IsAllowedToChange(client) && (!lockDuringRound || !IsRoundRunning),
+        };
+
+        service!.RegisterSetting(setting);
+        return setting;
+    }
+
+    /// <summary>浮点设置：倍率限制在 1.0–2.0，步进 0.1。</summary>
+    private WorkShiftFloatSetting AddFloatSetting(Identifier id, float defaultValue, string textKey)
+    {
+        WorkShiftFloatSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnCompensationChanged)
+        {
+            ShowInUI = false,
+            ToolTip = TextManager.Get(textKey + ".tooltip"),
+            Range = new Vector2(MinCompensation, MaxCompensation),
+            StepValue = 0.1f,
+            LabelFunc = value => value.ToString("0.00"),
+            SyncMode = SettingSyncMode.ServerAuthority,
+            IsAllowedToSet = (setting, client) => IsAllowedToChange(client),
+        };
+
+        service!.RegisterSetting(setting);
+        return setting;
     }
 
     /// <summary>按作弊状态校正下限：未启用作弊时把低于 10 分钟的值拉回 10 分钟。</summary>
@@ -116,9 +208,9 @@ internal sealed class WorkShiftConfig
     private WorkShiftIntSetting AddIntSetting(Identifier id, int defaultValue, string textKey, int min, int max)
     {
         WorkShiftIntSetting setting = new(
-            id, defaultValue, TextManager.Get(textKey), OnLengthChanged, EnforceMinMinutes)
+            id, defaultValue, TextManager.Get(textKey), OnLengthChanged)
         {
-            ShowInUI = true,
+            ShowInUI = false,
             ToolTip = TextManager.Get(textKey + ".tooltip"),
             Range = new Point(min, max),
             StepValue = 1,
@@ -141,7 +233,19 @@ internal sealed class WorkShiftConfig
         EnforceMinMinutes();
         LogLength();
         SaveIfAuthority();
+        DockedFuelBilling.ResetRoundState();
+        DockedFuelBilling.ResetRoundState();
     }
+
+    /// <summary>停靠燃料开关变动后写入磁盘，并重置结算锚点。</summary>
+    private void OnBillingChanged()
+    {
+        DockedFuelBilling.ResetRoundState();
+        SaveIfAuthority();
+    }
+
+    /// <summary>补偿倍率变动后写入磁盘。</summary>
+    private void OnCompensationChanged() => SaveIfAuthority();
 
     /// <summary>打印当前工作班次时长，相同数值不重复输出。</summary>
     private void LogLength()
@@ -331,40 +435,75 @@ internal sealed class WorkShiftConfig
 internal sealed class WorkShiftIntSetting : IntSetting
 {
     private readonly Action onChanged;
-    private readonly Action onBeforeCreateUI;
 
     internal WorkShiftIntSetting(
-        Identifier identifier, int defaultValue, LocalizedString label, Action onChanged, Action onBeforeCreateUI)
+        Identifier identifier, int defaultValue, LocalizedString label, Action onChanged)
         : base(identifier, defaultValue, label)
-    {
-        this.onChanged = onChanged;
-        this.onBeforeCreateUI = onBeforeCreateUI;
-    }
+        => this.onChanged = onChanged;
 
-#if CLIENT
-    /// <summary>构建设置界面前先校正取值范围，保证输入框拿到最新的下限。</summary>
-    public override void CreateUI()
-    {
-        onBeforeCreateUI();
-        base.CreateUI();
-    }
-
-    /// <summary>更新取值范围，并同步到已构建的输入框（输入框只构建一次，之后必须手动同步）。</summary>
-    internal void ApplyRange(Point range)
-    {
-        Range = range;
-        if (NumberInput is { } input)
-        {
-            input.MinValueInt = range.X;
-            input.MaxValueInt = range.Y;
-        }
-    }
-#else
-    /// <summary>服务端没有设置界面，只更新取值范围。</summary>
+    /// <summary>更新取值范围；自绘设置页每次打开都会读取该值。</summary>
     internal void ApplyRange(Point range) => Range = range;
-#endif
+
+    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
+    internal void SetPending(int value) => PendingValue = value;
+
+    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
 
     public override void Set(int newValue)
+    {
+        base.Set(newValue);
+        onChanged();
+    }
+
+    public override void ReadMessage(IReadMessage readMessage)
+    {
+        base.ReadMessage(readMessage);
+        onChanged();
+    }
+}
+
+/// <summary>值变动后触发回调的布尔设置项。</summary>
+internal sealed class WorkShiftBoolSetting : BooleanSetting
+{
+    private readonly Action onChanged;
+
+    internal WorkShiftBoolSetting(Identifier identifier, bool defaultValue, LocalizedString label, Action onChanged)
+        : base(identifier, defaultValue, label)
+        => this.onChanged = onChanged;
+
+    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
+    internal void SetPending(bool value) => PendingValue = value;
+
+    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
+
+    public override void Set(bool newValue)
+    {
+        base.Set(newValue);
+        onChanged();
+    }
+
+    public override void ReadMessage(IReadMessage readMessage)
+    {
+        base.ReadMessage(readMessage);
+        onChanged();
+    }
+}
+
+/// <summary>值变动后触发回调的浮点设置项。</summary>
+internal sealed class WorkShiftFloatSetting : FloatSetting
+{
+    private readonly Action onChanged;
+
+    internal WorkShiftFloatSetting(Identifier identifier, float defaultValue, LocalizedString label, Action onChanged)
+        : base(identifier, defaultValue, label)
+        => this.onChanged = onChanged;
+
+    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
+    internal void SetPending(float value) => PendingValue = value;
+
+    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
+
+    public override void Set(float newValue)
     {
         base.Set(newValue);
         onChanged();

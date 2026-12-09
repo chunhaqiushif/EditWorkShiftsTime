@@ -7,7 +7,7 @@
   <workshift.hud.remaining>工作班次剩余 [remaining]</workshift.hud.remaining>
 
   <workshift.outpost.nextshift>下一工作班次</workshift.outpost.nextshift>
-  <workshift.outpost.nextshift.tooltip>立即推进一个工作班次，并重新加载当前哨站。</workshift.outpost.nextshift.tooltip>
+  <workshift.outpost.nextshift.tooltip>结束本回合并按原版规则推进整班：不足一班的零头舍去、最少推进 1 班，然后重新加载当前哨站。</workshift.outpost.nextshift.tooltip>
   <workshift.outpost.nextshift.confirm>是否进入下一个工作班次并重新加载关卡？\n注意：若站点正被入侵或袭击，推进班次可能使站点立即陷入危险！</workshift.outpost.nextshift.confirm>
 
   <workshift.log.duration>当前工作班次时长：[minutes] 分钟</workshift.log.duration>
@@ -65,16 +65,25 @@
   <workshift.cmd.waypoint.retyped>已重新判定 [count] 个路径点的类型（连接关系未改动）。</workshift.cmd.waypoint.retyped>
   <workshift.cmd.waypoint.result.retyped>已重新判定路径点类型。</workshift.cmd.waypoint.result.retyped>
   <workshift.cmd.waypoint.twoonly>连接或断开需要恰好两个路径点 ID。</workshift.cmd.waypoint.twoonly>
-  <workshift.fuelbilling>停靠燃料按班次结算</workshift.fuelbilling>
-  <workshift.fuelbilling.tooltip>开启后，己方哨站的反应堆与乙醇发电机不再连续消耗，改为每个工作班次结算一次；潜艇对接期间该笔结算会乘以下方的潜艇消耗补偿倍率。</workshift.fuelbilling.tooltip>
-  <workshift.fuelcompensation>潜艇消耗补偿倍率</workshift.fuelcompensation>
-  <workshift.fuelcompensation.tooltip>仅在潜艇对接己方哨站时生效：1.00 表示不做补偿，1.05 表示在哨站基础消耗上补 5%。范围 1.00–2.00，步进 0.05。</workshift.fuelcompensation.tooltip>
+  <workshift.fuelbilling>哨站燃料按班次结算</workshift.fuelbilling>
+  <workshift.fuelbilling.tooltip>开启后，己方哨站的反应堆与乙醇发电机在巡回期间不再连续消耗；回合结束时按本回合经过的工作班次数一次性结算，并固定乘以下方的补偿倍率。</workshift.fuelbilling.tooltip>
+  <workshift.fuelcompensation>哨站消耗补偿倍率</workshift.fuelcompensation>
+  <workshift.fuelcompensation.tooltip>固定乘在哨站每班次的燃料消耗上：1.00 表示不做补偿，1.05 表示在基础消耗上补 5%。范围 1.00–2.00，步进 0.05。</workshift.fuelcompensation.tooltip>
   <workshift.settings.title>工作班次设置</workshift.settings.title>
   <workshift.settings.readonly>你没有修改模组设置的权限，当前为只读。</workshift.settings.readonly>
   <workshift.settings.title.fuel>哨站燃料设置</workshift.settings.title.fuel>
   <workshift.settings.readonly.fuel>你没有修改模组设置的权限，当前为只读。</workshift.settings.readonly.fuel>
   <workshift.settings.blank></workshift.settings.blank>
-  <workshift.log.reactorfuel>反应堆消耗燃料 [change]。</workshift.log.reactorfuel>
-  <workshift.log.ethanol>乙醇发电机消耗酒精 [change]。</workshift.log.ethanol>
   <workshift.settings.apply.tooltip>把页面上的改动写入设置，写入后立即生效。</workshift.settings.apply.tooltip>
+  <workshift.settings.title.crew>船员生成</workshift.settings.title.crew>
+  <workshift.crewinsub>船员生成在潜艇内</workshift.crewinsub>
+  <workshift.crewinsub.tooltip>开启后，回合开始时玩家与 NPC 船员都生成在潜艇内，而不是哨站里；任务自带的强制出生设置优先。</workshift.crewinsub.tooltip>
+  <workshift.settings.title.research>研究结算</workshift.settings.title.research>
+  <workshift.researchpershift>研究进度按班次结算</workshift.researchpershift>
+  <workshift.researchpershift.tooltip>开启后，每个工作班次结束时为己方哨站结算一次研究点数，替代原版的世界步结算。</workshift.researchpershift.tooltip>
+  <workshift.settings.locked.round>该设置只能在巡回开始前修改。</workshift.settings.locked.round>
+  <workshift.settings.locked.round.prompt>当前巡回已经开始，燃料与研究相关设置只能在巡回开始前修改。\n本次改动已被拒绝，选项已恢复原值。</workshift.settings.locked.round.prompt>
+
+  <workshift.ui.cumulative>[value]\n([generation]|[shifts])</workshift.ui.cumulative>
+  <workshift.ui.researchtotal>([generation]/‖icon:timestep‖)</workshift.ui.researchtotal>
 </infotexts>

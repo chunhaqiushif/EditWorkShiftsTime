@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using Barotrauma.Networking;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework;
@@ -34,6 +34,9 @@ internal enum WorkShiftNetHeader
     /// <summary>客户端 → 服务端：按 ID 连接两个哨站路径点。</summary>
     LinkWaypoints = 6,
 
+    /// <summary>客户端 → 服务端：请求修改巡回中锁定的设置。</summary>
+    SettingChange = 7,
+
     /// <summary>取值范围哨兵，不注册任何处理函数。</summary>
     ReservedMax = 15,
 }
@@ -41,6 +44,10 @@ internal enum WorkShiftNetHeader
 /// <summary>服务端广播的当前班次状态。</summary>
 [NetworkSerialize]
 internal readonly record struct WorkShiftState(int ElapsedSteps, int RemainingSeconds, int ShiftMinutes) : INetSerializableStruct;
+
+/// <summary>客户端请求修改「巡回中锁定」的设置；浮点倍率按百分数编码。</summary>
+[NetworkSerialize]
+internal readonly record struct WorkShiftSettingRequest(int FuelBilling, int ResearchPerShift, int CompensationPercent) : INetSerializableStruct;
 
 /// <summary>客户端发起的手动同步请求（无负载）。</summary>
 [NetworkSerialize]
@@ -97,12 +104,28 @@ internal static class WorkShiftSnapshot
 /// <summary>班次状态的网络同步：服务端在数值变化时广播，客户端只读。</summary>
 internal static class WorkShiftSync
 {
+    /// <summary>
+    /// 联机客户端且该项「巡回中锁定」时，把改动请求交给服务端裁决（服务端写入后按原版机制同步）。
+    /// 单机、主机、未锁定项返回 false，由调用方本地写入。
+    /// </summary>
+    internal static bool TryRequestRemoteChange(bool lockDuringRound)
+    {
+#if CLIENT
+        if (!lockDuringRound || GameMain.NetworkMember is not { IsClient: true })
+        {
+            return false;
+        }
+
+        SendLockedChangeRequest();
+        return true;
+#else
+        return false;
+#endif
+    }
+
     internal static void Register(IGameNetwork network, ISimpleHookService hooks)
     {
         network.RegisterNetworkHeaders<WorkShiftNetHeader>();
-        DockedFuelBilling.Register();
-        ResearchShift.Register();
-        DockedFuelBilling.Register();
         ResearchShift.Register();
 
 #if SERVER
@@ -113,6 +136,7 @@ internal static class WorkShiftSync
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.TakeOverOutpost, OnTakeOverOutpostRequest);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(WorkShiftNetHeader.UnlockResearch, OnUnlockResearchRequest);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftWaypointLink>(WorkShiftNetHeader.LinkWaypoints, OnLinkWaypointsRequest);
+        network.RegisterHandler<WorkShiftNetHeader, WorkShiftSettingRequest>(WorkShiftNetHeader.SettingChange, OnSettingChangeRequest);
 #elif CLIENT
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftState>(WorkShiftNetHeader.State, OnStateReceived);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftResult>(WorkShiftNetHeader.TakeOverResult, OnCommandResult);
@@ -153,8 +177,11 @@ internal static class WorkShiftSync
     }
 
     /// <summary>
-    /// 推进一个工作班次：与原版“完成建造模块”一致，只调用 SaveAndReloadLevel，
-    /// 由关卡过渡按 GetElapsedWorldSteps 统一推进世界（至少 1 步）。
+    /// 推进一个工作班次：语义上等同于「按原版规则结束本回合」。
+    /// 1) 先按 <see cref="WorkShiftConfig.GetRoundSteps"/> 算出推进步数（整班计数、零头舍去、最少 1 班）；
+    /// 2) 把班次结算（研究点等订阅者）补齐到同一步数，保证与食物、燃料的口径一致；
+    /// 3) 请求回合结束时的世界推进使用该步数；
+    /// 4) 复用原版 <see cref="CampaignMode.SaveAndReloadLevel"/> 重新加载关卡。
     /// </summary>
     internal static bool AdvanceOneWorkShift()
     {
@@ -163,6 +190,22 @@ internal static class WorkShiftSync
         {
             return false;
         }
+
+        // 过渡进行中再点会什么都不做，先拦下来，避免结算了却没推进世界
+        if (CoroutineManager.IsCoroutineRunning("LevelTransition"))
+        {
+            return false;
+        }
+
+        int targetSteps = Plugin.Config?.GetRoundSteps(GameMain.GameSession?.RoundDuration ?? 0f) ?? -1;
+
+        // -1 = 非权威端，交给服务端处理
+        if (WorkShiftTicker.SealAndSettle(targetSteps) < 0)
+        {
+            return false;
+        }
+
+        WorkShiftExtraStepPatch.Request(targetSteps);
 
         campaign.SaveAndReloadLevel();
 #if SERVER
@@ -211,7 +254,17 @@ internal static class WorkShiftSync
     }
 #endif
 #if CLIENT
-    private static void OnStateReceived(WorkShiftState state) => WorkShiftSnapshot.Set(state);
+    /// <summary>收到服务端状态；班次数前进时顺带刷新哨站管理界面的资源卡片。</summary>
+    private static void OnStateReceived(WorkShiftState state)
+    {
+        bool advanced = !WorkShiftSnapshot.HasValue || state.ElapsedSteps > WorkShiftSnapshot.ElapsedSteps;
+        WorkShiftSnapshot.Set(state);
+
+        if (advanced)
+        {
+            OutpostResourceLabelPatch.RefreshNow();
+        }
+    }
 
     /// <summary>客户端每帧驱动：单机/主机负责燃料结算，纯客户端自动跳过。</summary>
     private static void OnClientGameModeUpdate(GameMode mode, float deltaTime)
@@ -223,9 +276,41 @@ internal static class WorkShiftSync
     private static void OnRoundStarted(GameSession gameSession)
     {
         WorkShiftSnapshot.Clear();
+        WorkShiftExtraStepPatch.Clear();
         Plugin.Config?.ResetRoundState();
         Plugin.Config?.EnforceMinMinutes();
         DockedFuelBilling.ResetRoundState();
+    }
+
+    /// <summary>向服务端请求修改「巡回中锁定」的设置。</summary>
+    internal static void RequestSettingChange(bool fuelBilling, bool researchPerShift, float compensation)
+        => Plugin.GameNetwork.Send(
+            WorkShiftNetHeader.SettingChange,
+            new WorkShiftSettingRequest(
+                fuelBilling ? 1 : 0,
+                researchPerShift ? 1 : 0,
+                (int)MathF.Round(compensation * 100f)));
+
+    /// <summary>同一时刻“应用”会连续写入多个设置，这里合并成一次请求。</summary>
+    private static float lastLockedRequestTime = -1f;
+
+    /// <summary>把三个被锁定设置的待应用值发给服务端。</summary>
+    private static void SendLockedChangeRequest()
+    {
+        float now = (float)Timing.TotalTimeUnpaused;
+        if (MathF.Abs(now - lastLockedRequestTime) < 0.1f)
+        {
+            return;
+        }
+
+        lastLockedRequestTime = now;
+
+        if (Plugin.Config is not { } config)
+        {
+            return;
+        }
+
+        RequestSettingChange(config.BillingPending, config.ResearchPending, config.CompensationPending);
     }
 
     /// <summary>向服务端请求一次强制同步。</summary>
@@ -234,6 +319,17 @@ internal static class WorkShiftSync
     /// <summary>服务端回传的指令处理结果。</summary>
     private static void OnCommandResult(WorkShiftResult result)
     {
+        // 设置修改请求：失败时回退选项、弹提示并拉取一次权威设置
+        if (result.Kind == 3)
+        {
+            if (result.Code != 0)
+            {
+                PluginSettingsUI.OnSettingsRejected(result.Code);
+            }
+
+            return;
+        }
+
         Plugin.DebugConsole.NewMessage(
             WorkShiftText.Get(ResultTextKey(result.Kind, result.Code)), result.Code == 0 ? Color.Lime : Color.Red);
     }
@@ -244,6 +340,7 @@ internal static class WorkShiftSync
 
     private static void OnRoundStarted(GameSession gameSession)
     {
+        WorkShiftExtraStepPatch.Clear();
         Plugin.Config?.ResetRoundState();
         Plugin.Config?.EnforceMinMinutes();
         lastSteps = int.MinValue;
@@ -388,7 +485,9 @@ internal static class WorkShiftSync
         Plugin.GameNetwork.SendToClient(client, WorkShiftNetHeader.TakeOverResult, new WorkShiftResult(2, result));
     }
 
-    /// <summary>把当前状态发给所有已进入回合的客户端；force 为 false 时只在状态变化时发送。</summary>
+    /// <summary>
+    /// 把当前状态发给所有已进入回合的客户端；force 为 false 时只在状态变化时发送。
+    /// </summary>
     /// <returns>发送的客户端数量；不在回合中时返回 -1。</returns>
     internal static int Broadcast(bool force)
     {
@@ -426,6 +525,36 @@ internal static class WorkShiftSync
         }
 
         return sent;
+    }
+
+    /// <summary>
+    /// 处理设置修改请求：校验身份与巡回状态，通过后由服务端写入并按原版机制同步，
+    /// 拒绝时把原因回发给请求方。结果用 <see cref="WorkShiftResult"/>，Kind 3、Code 0 成功 / 2 无权限 / 6 巡回中锁定。
+    /// </summary>
+    private static void OnSettingChangeRequest(WorkShiftSettingRequest request, Client client)
+    {
+        int code = 0;
+
+        if (!WorkShiftConfig.IsAllowedToChange(client))
+        {
+            code = 2;
+        }
+        else if (WorkShiftConfig.IsRoundRunning)
+        {
+            code = 6;
+        }
+        else
+        {
+            Plugin.Config?.ApplyLockedSettings(
+                request.FuelBilling != 0,
+                request.ResearchPerShift != 0,
+                request.CompensationPercent / 100f);
+        }
+
+        Plugin.DebugConsole.NewMessage(
+            $"[WorkShift] setting change from {client.Name}: result={code}", Color.White);
+
+        Plugin.GameNetwork.SendToClient(client, WorkShiftNetHeader.TakeOverResult, new WorkShiftResult(3, code));
     }
 #endif
 }

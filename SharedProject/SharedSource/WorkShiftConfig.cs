@@ -27,6 +27,10 @@ internal sealed class WorkShiftConfig
     /// <summary>研究进度按班次结算的开关。</summary>
     internal static readonly Identifier ResearchPerShiftId = "workshift.researchpershift".ToIdentifier();
 
+    /// <summary>船员生成在潜艇内的开关。</summary>
+
+    /// <summary>研究进度按班次结算的开关。</summary>
+
     internal const float MinCompensation = 1f;
     internal const float MaxCompensation = 2f;
     internal const float DefaultCompensation = 1.05f;
@@ -67,6 +71,8 @@ internal sealed class WorkShiftConfig
 
     private WorkShiftBoolSetting? researchPerShiftSetting;
 
+
+
     /// <summary>下限校正的重入保护（Set 会回调 OnLengthChanged）。</summary>
     private bool enforcingMin;
 
@@ -98,6 +104,8 @@ internal sealed class WorkShiftConfig
         if (compensationSetting?.Identifier == id) { return compensationSetting; }
         if (crewInSubSetting?.Identifier == id) { return crewInSubSetting; }
         if (researchPerShiftSetting?.Identifier == id) { return researchPerShiftSetting; }
+        if (crewInSubSetting?.Identifier == id) { return crewInSubSetting; }
+        if (researchPerShiftSetting?.Identifier == id) { return researchPerShiftSetting; }
         return null;
     }
 
@@ -116,12 +124,43 @@ internal sealed class WorkShiftConfig
     /// <summary>研究进度是否按工作班次结算。</summary>
     internal bool ResearchBilledPerShift => researchPerShiftSetting?.Value ?? false;
 
-    /// <summary>是否处于巡回（回合）进行中；为真时研究开关不允许修改。</summary>
+    /// <summary>是否处于巡回（回合）进行中；为真时研究、燃料开关不允许修改。</summary>
     internal static bool IsRoundRunning => GameMain.GameSession is { IsRunning: true };
+
+    /// <summary>船员是否生成在潜艇内。</summary>
+
+    /// <summary>研究进度是否按工作班次结算。</summary>
+
+    /// <summary>是否处于巡回（回合）进行中；为真时研究开关不允许修改。</summary>
 
     /// <summary>潜艇消耗补偿倍率（仅对接期间生效）。</summary>
     internal float FuelCompensation
         => Math.Clamp(compensationSetting?.Value ?? DefaultCompensation, MinCompensation, MaxCompensation);
+
+    /// <summary>停靠燃料开关的待应用值。</summary>
+    internal bool BillingPending => billingSetting?.PendingValue ?? false;
+
+    /// <summary>研究按班次结算开关的待应用值。</summary>
+    internal bool ResearchPending => researchPerShiftSetting?.PendingValue ?? false;
+
+    /// <summary>补偿倍率的待应用值。</summary>
+    internal float CompensationPending => compensationSetting?.PendingValue ?? DefaultCompensation;
+
+    /// <summary>按请求写入三个「巡回中锁定」的设置（服务端调用，倍率按范围夹紧）。</summary>
+    internal void ApplyLockedSettings(bool fuelBilling, bool researchPerShift, float compensation)
+    {
+        billingSetting?.Set(fuelBilling);
+        researchPerShiftSetting?.Set(researchPerShift);
+        compensationSetting?.Set(Math.Clamp(compensation, MinCompensation, MaxCompensation));
+    }
+
+    /// <summary>把三个被锁定设置上的待应用值退回已生效值（客户端收到拒绝后调用）。</summary>
+    internal void RevertLockedSettings()
+    {
+        billingSetting?.Revert();
+        researchPerShiftSetting?.Revert();
+        compensationSetting?.Revert();
+    }
 
     internal void Register()
     {
@@ -134,10 +173,10 @@ internal sealed class WorkShiftConfig
         lengthSetting = AddIntSetting(
             LengthId, DefaultMinutes, "workshift.lengthminutes", EffectiveMinMinutes, MaxMinutes);
 
-        billingSetting = AddBoolSetting(BillingId, false, "workshift.fuelbilling");
+        billingSetting = AddBoolSetting(BillingId, false, "workshift.fuelbilling", lockDuringRound: true);
         crewInSubSetting = AddBoolSetting(CrewInSubId, false, "workshift.crewinsub");
         researchPerShiftSetting = AddBoolSetting(ResearchPerShiftId, false, "workshift.researchpershift", lockDuringRound: true);
-        compensationSetting = AddFloatSetting(CompensationId, DefaultCompensation, "workshift.fuelcompensation");
+        compensationSetting = AddFloatSetting(CompensationId, DefaultCompensation, "workshift.fuelcompensation", lockDuringRound: true);
 
         service.Load();
         EnforceMinMinutes();
@@ -146,7 +185,7 @@ internal sealed class WorkShiftConfig
     /// <summary>布尔设置：值变动后落盘；lockDuringRound 为真时仅巡回开始前可改。</summary>
     private WorkShiftBoolSetting AddBoolSetting(Identifier id, bool defaultValue, string textKey, bool lockDuringRound = false)
     {
-        WorkShiftBoolSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnBillingChanged)
+        WorkShiftBoolSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnBillingChanged, lockDuringRound)
         {
             ShowInUI = false,
             ToolTip = TextManager.Get(textKey + ".tooltip"),
@@ -158,10 +197,10 @@ internal sealed class WorkShiftConfig
         return setting;
     }
 
-    /// <summary>浮点设置：倍率限制在 1.0–2.0，步进 0.1。</summary>
-    private WorkShiftFloatSetting AddFloatSetting(Identifier id, float defaultValue, string textKey)
+    /// <summary>浮点设置：倍率限制在 1.0–2.0，步进 0.1；lockDuringRound 为真时仅巡回开始前可改。</summary>
+    private WorkShiftFloatSetting AddFloatSetting(Identifier id, float defaultValue, string textKey, bool lockDuringRound = false)
     {
-        WorkShiftFloatSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnCompensationChanged)
+        WorkShiftFloatSetting setting = new(id, defaultValue, TextManager.Get(textKey), OnCompensationChanged, lockDuringRound)
         {
             ShowInUI = false,
             ToolTip = TextManager.Get(textKey + ".tooltip"),
@@ -169,7 +208,7 @@ internal sealed class WorkShiftConfig
             StepValue = 0.1f,
             LabelFunc = value => value.ToString("0.00"),
             SyncMode = SettingSyncMode.ServerAuthority,
-            IsAllowedToSet = (setting, client) => IsAllowedToChange(client),
+            IsAllowedToSet = (setting, client) => IsAllowedToChange(client) && (!lockDuringRound || !IsRoundRunning),
         };
 
         service!.RegisterSetting(setting);
@@ -196,7 +235,7 @@ internal sealed class WorkShiftConfig
 
             if (lengthSetting.Value < min)
             {
-                lengthSetting.Set(min);
+                lengthSetting.ClampLocally(min);
             }
         }
         finally
@@ -233,7 +272,6 @@ internal sealed class WorkShiftConfig
         EnforceMinMinutes();
         LogLength();
         SaveIfAuthority();
-        DockedFuelBilling.ResetRoundState();
         DockedFuelBilling.ResetRoundState();
     }
 
@@ -284,6 +322,16 @@ internal sealed class WorkShiftConfig
         }
 
         return MathF.Min(steps, MaxSteps);
+    }
+
+    /// <summary>
+    /// 回合推进步数，与原版一致：只计整班，不足一班的零头舍去；最少 1 班，最多 <see cref="MaxSteps"/>。
+    /// </summary>
+    internal int GetRoundSteps(float roundDuration)
+    {
+        Rebase(roundDuration);
+        float steps = MathF.Min(ComputeSteps(roundDuration), MaxSteps);
+        return Math.Clamp((int)MathF.Floor(steps), 1, (int)MaxSteps);
     }
 
     /// <summary>当前班次的剩余时间（秒）。</summary>
@@ -431,6 +479,47 @@ internal sealed class WorkShiftConfig
     }
 }
 
+/// <summary>设置被锁定的原因。</summary>
+internal enum SettingLockKind
+{
+    /// <summary>巡回进行中，只能在开始前修改。</summary>
+    Round,
+
+    /// <summary>当前客户端没有修改权限。</summary>
+    Permission,
+}
+
+/// <summary>设置项被锁定时的统一处理：回退待应用值，并在客户端给出提示。</summary>
+internal static class SettingLockGuard
+{
+    /// <summary>
+    /// 判定当前端是否可以写入该设置；不允许时回退待应用值并提示，返回 false。
+    /// </summary>
+    internal static bool AllowOrRevert(ISetting setting)
+    {
+        bool allowed =
+#if CLIENT
+            setting.IsAllowedToSet(setting, GameMain.Client?.MyClient);
+#else
+            setting.IsAllowedToSet(setting, null);
+#endif
+
+        if (allowed)
+        {
+            return true;
+        }
+
+        setting.Revert();
+
+#if CLIENT
+        bool permitted = WorkShiftConfig.IsAllowedToChange(GameMain.Client?.MyClient);
+        PluginSettingsUI.OnLockedLocally(permitted ? SettingLockKind.Round : SettingLockKind.Permission);
+#endif
+
+        return false;
+    }
+}
+
 /// <summary>数值改动（本地设置或被服务端告知）后触发回调的整型设置项。</summary>
 internal sealed class WorkShiftIntSetting : IntSetting
 {
@@ -447,10 +536,20 @@ internal sealed class WorkShiftIntSetting : IntSetting
     /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
     internal void SetPending(int value) => PendingValue = value;
 
-    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
+    /// <summary>本地校正取值（不经过权限判定、不触发同步）。</summary>
+    internal void ClampLocally(int value)
+    {
+        Value = value;
+        onChanged();
+    }
 
     public override void Set(int newValue)
     {
+        if (!SettingLockGuard.AllowOrRevert(this))
+        {
+            return;
+        }
+
         base.Set(newValue);
         onChanged();
     }
@@ -467,17 +566,39 @@ internal sealed class WorkShiftBoolSetting : BooleanSetting
 {
     private readonly Action onChanged;
 
-    internal WorkShiftBoolSetting(Identifier identifier, bool defaultValue, LocalizedString label, Action onChanged)
+    internal WorkShiftBoolSetting(
+        Identifier identifier, bool defaultValue, LocalizedString label, Action onChanged, bool lockDuringRound = false)
         : base(identifier, defaultValue, label)
-        => this.onChanged = onChanged;
+    {
+        this.onChanged = onChanged;
+        LockDuringRound = lockDuringRound;
+    }
+
+    /// <summary>是否只在巡回开始前可改。</summary>
+    internal bool LockDuringRound { get; }
 
     /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
     internal void SetPending(bool value) => PendingValue = value;
 
-    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
-
     public override void Set(bool newValue)
     {
+        if (newValue.Equals(Value))
+        {
+            return;
+        }
+
+        // 联机客户端：改为向服务端请求，由服务端裁决后按原版机制同步
+        if (WorkShiftSync.TryRequestRemoteChange(LockDuringRound))
+        {
+            PendingValue = newValue;
+            return;
+        }
+
+        if (!SettingLockGuard.AllowOrRevert(this))
+        {
+            return;
+        }
+
         base.Set(newValue);
         onChanged();
     }
@@ -494,17 +615,39 @@ internal sealed class WorkShiftFloatSetting : FloatSetting
 {
     private readonly Action onChanged;
 
-    internal WorkShiftFloatSetting(Identifier identifier, float defaultValue, LocalizedString label, Action onChanged)
+    internal WorkShiftFloatSetting(
+        Identifier identifier, float defaultValue, LocalizedString label, Action onChanged, bool lockDuringRound = false)
         : base(identifier, defaultValue, label)
-        => this.onChanged = onChanged;
+    {
+        this.onChanged = onChanged;
+        LockDuringRound = lockDuringRound;
+    }
+
+    /// <summary>是否只在巡回开始前可改。</summary>
+    internal bool LockDuringRound { get; }
 
     /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
     internal void SetPending(float value) => PendingValue = value;
 
-    /// <summary>写入待应用值；由设置页的控件调用，点“应用”后才真正生效。</summary>
-
     public override void Set(float newValue)
     {
+        if (newValue.Equals(Value))
+        {
+            return;
+        }
+
+        // 联机客户端：改为向服务端请求，由服务端裁决后按原版机制同步
+        if (WorkShiftSync.TryRequestRemoteChange(LockDuringRound))
+        {
+            PendingValue = newValue;
+            return;
+        }
+
+        if (!SettingLockGuard.AllowOrRevert(this))
+        {
+            return;
+        }
+
         base.Set(newValue);
         onChanged();
     }

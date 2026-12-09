@@ -7,7 +7,7 @@
   <workshift.hud.remaining>WORK SHIFT [remaining]</workshift.hud.remaining>
 
   <workshift.outpost.nextshift>Next work shift</workshift.outpost.nextshift>
-  <workshift.outpost.nextshift.tooltip>Advance one work shift immediately and reload the current outpost.</workshift.outpost.nextshift.tooltip>
+  <workshift.outpost.nextshift.tooltip>End the round and advance whole work shifts only (the leftover part of a shift is discarded, at least one shift), then reload the current outpost.</workshift.outpost.nextshift.tooltip>
   <workshift.outpost.nextshift.confirm>Advance to the next work shift and reload the level?\nNote: if the outpost is being invaded or attacked, advancing may put it in immediate danger!</workshift.outpost.nextshift.confirm>
 
   <workshift.log.duration>Work shift duration: [minutes] minute(s)</workshift.log.duration>
@@ -65,15 +65,24 @@
   <workshift.cmd.waypoint.retyped>Re-evaluated the type of [count] waypoint(s) (links unchanged).</workshift.cmd.waypoint.retyped>
   <workshift.cmd.waypoint.result.retyped>Waypoint type re-evaluated.</workshift.cmd.waypoint.result.retyped>
   <workshift.cmd.waypoint.twoonly>Linking or disconnecting needs exactly two waypoint IDs.</workshift.cmd.waypoint.twoonly>
-  <workshift.fuelbilling>Bill docked outpost fuel per work shift</workshift.fuelbilling>
-  <workshift.fuelbilling.tooltip>When enabled, reactors and ethanol generators in your own outpost stop consuming fuel continuously; instead the cost is settled once per work shift, multiplied by the compensation factor below while your submarine is docked.</workshift.fuelbilling.tooltip>
-  <workshift.fuelcompensation>Submarine fuel compensation</workshift.fuelcompensation>
-  <workshift.fuelcompensation.tooltip>Only applies while docked at your own outpost: 1.00 means no compensation, 1.05 adds 5% on top of the outpost's base consumption. Range 1.00-2.00, step 0.05.</workshift.fuelcompensation.tooltip>
+  <workshift.fuelbilling>Bill outpost fuel per work shift</workshift.fuelbilling>
+  <workshift.fuelbilling.tooltip>When enabled, reactors and ethanol generators in your own outpost stop consuming fuel while a round is in progress; the cost is settled once when the round ends, per work shift elapsed, and always multiplied by the compensation factor below.</workshift.fuelbilling.tooltip>
+  <workshift.fuelcompensation>Outpost consumption compensation</workshift.fuelcompensation>
+  <workshift.fuelcompensation.tooltip>Always applied to the outpost's per-shift fuel consumption: 1.00 means no compensation, 1.05 adds 5% on top of the base consumption. Range 1.00-2.00, step 0.05.</workshift.fuelcompensation.tooltip>
   <workshift.settings.title>Work Shift Settings</workshift.settings.title>
   <workshift.settings.readonly>You don't have permission to change these settings; they are read-only.</workshift.settings.readonly>
   <workshift.settings.title.fuel>Outpost Fuel Settings</workshift.settings.title.fuel>
   <workshift.settings.blank></workshift.settings.blank>
-  <workshift.log.reactorfuel>The reactor consumed [change] of fuel.</workshift.log.reactorfuel>
-  <workshift.log.ethanol>Ethanol generators consumed [change] of alcohol.</workshift.log.ethanol>
   <workshift.settings.apply.tooltip>Writes the changes on this page to the settings; they take effect immediately after applying.</workshift.settings.apply.tooltip>
+  <workshift.settings.title.crew>Crew Spawning</workshift.settings.title.crew>
+  <workshift.crewinsub>Spawn crew inside the submarine</workshift.crewinsub>
+  <workshift.crewinsub.tooltip>When enabled, players and NPC crew spawn inside the submarine instead of the outpost at the start of a round. Mission-forced spawn settings take priority.</workshift.crewinsub.tooltip>
+  <workshift.settings.title.research>Research Settlement</workshift.settings.title.research>
+  <workshift.researchpershift>Settle research progress per work shift</workshift.researchpershift>
+  <workshift.researchpershift.tooltip>When enabled, research points for your own outposts are settled at the end of each work shift instead of per world step.</workshift.researchpershift.tooltip>
+  <workshift.settings.locked.round>This setting can only be changed before a round starts.</workshift.settings.locked.round>
+  <workshift.settings.locked.round.prompt>The round is already running, so fuel and research settings can only be changed before it starts.\nThe change was rejected and the option has been restored.</workshift.settings.locked.round.prompt>
+
+  <workshift.ui.cumulative>[value]\n([generation]|[shifts])</workshift.ui.cumulative>
+  <workshift.ui.researchtotal>([generation]/‖icon:timestep‖)</workshift.ui.researchtotal>
 </infotexts>

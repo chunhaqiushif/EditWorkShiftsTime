@@ -37,6 +37,11 @@ public partial class Plugin : IBarotraumaPlugin
     public void OnContentLoaded()
     {
         Config?.LogLoadedLength();
+        ResearchShift.TryPatch();
+#if CLIENT
+        // 哨站管理界面的资源卡片要跟着工作班次显示，需在 DLC 界面类型可用后再挂补丁
+        OutpostResourceLabelPatch.Install();
+#endif
     }
 
     public void Dispose()

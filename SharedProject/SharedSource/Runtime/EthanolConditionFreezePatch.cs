@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using HarmonyLib;
 
 namespace EditWorkShiftsTime;
@@ -8,5 +8,15 @@ namespace EditWorkShiftsTime;
 internal static class EthanolConditionFreezePatch
 {
     private static bool Prefix(Item __instance, float value)
-        => !DockedFuelBilling.ShouldSuppressConditionWrite(__instance, value);
+    {
+        try
+        {
+            return !PluginCore.ShouldSuppressConditionWrite(__instance, value);
+        }
+        catch (Exception e)
+        {
+            PluginCore.LogError("Ethanol condition hook failed: " + e.Message);
+            return true;
+        }
+    }
 }

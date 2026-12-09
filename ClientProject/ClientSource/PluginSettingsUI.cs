@@ -8,34 +8,16 @@ namespace EditWorkShiftsTime;
 /// <summary>设置页：ISettingsService.OverrideUI 的唯一持有者；改动先存于页面，点“应用”才写入。</summary>
 internal static class PluginSettingsUI
 {
-    private const float TitleHeight = 0.08f;
-    private const float RowHeight = 0.07f;
-    private const float LabelWidth = 0.6f;
-    private const float CompensationStep = 0.1f;
-
     /// <summary>提示框标记，避免连点叠出多个同类提示。</summary>
     private const string PromptTag = "workshift.locked.prompt";
 
     /// <summary>当前设置页对应的配置；服务端拒绝改动后用它回退。</summary>
-    private static WorkShiftConfig? currentConfig;
+    private static WorkShiftSettings? currentConfig;
 
     /// <summary>把页面控件恢复到已生效值；每次重建页面时重建。</summary>
     private static readonly List<Action> resetters = new();
 
-    /// <summary>选项不可修改的原因：决定鼠标悬浮描述显示哪一句。</summary>
-    private enum LockReason
-    {
-        /// <summary>可正常修改。</summary>
-        None,
-
-        /// <summary>巡回进行中，该项被锁住。</summary>
-        Round,
-
-        /// <summary>当前客户端没有修改权限。</summary>
-        Permission,
-    }
-
-    internal static void Install(WorkShiftConfig config)
+    internal static void Install(WorkShiftSettings config)
     {
         if (config.Service is not { } service)
         {
@@ -45,7 +27,7 @@ internal static class PluginSettingsUI
         service.OverrideUI = content => Build(content, config);
     }
 
-    private static void Build(GUIFrame content, WorkShiftConfig config)
+    private static void Build(GUIFrame content, WorkShiftSettings config)
     {
         // 构建设置页前按当前作弊状态校正时长下限
         config.EnforceMinMinutes();
@@ -55,45 +37,46 @@ internal static class PluginSettingsUI
 
         GUILayoutGroup layout = new(new RectTransform(Vector2.One, content.RectTransform));
 
-        bool permitted = WorkShiftConfig.IsAllowedToChange(GameMain.Client?.MyClient);
-        bool roundRunning = WorkShiftConfig.IsRoundRunning;
+        bool permitted = WorkShiftSettings.IsAllowedToChange(GameMain.Client?.MyClient);
+        bool roundRunning = WorkShiftSettings.IsRoundRunning;
 
         // 锁定原因只体现在悬浮描述里，不再在选项下方另起一行说明
-        LockReason ReasonFor(bool lockDuringRound)
+        SettingLockKind ReasonFor(bool lockDuringRound)
         {
             if (!permitted)
             {
-                return LockReason.Permission;
+                return SettingLockKind.Permission;
             }
 
-            return lockDuringRound && roundRunning ? LockReason.Round : LockReason.None;
+            return lockDuringRound && roundRunning ? SettingLockKind.Round : SettingLockKind.None;
         }
 
         // —— 工作班次 ——
         new GUITextBlock(
-            new RectTransform(new Vector2(1f, TitleHeight), layout.RectTransform),
+            new RectTransform(new Vector2(1f, PluginCore.Tuning.SettingsLayout.TitleHeight), layout.RectTransform),
             TextManager.Get("workshift.settings.title"),
             null,
             GUIStyle.SubHeadingFont,
             Alignment.CenterLeft);
 
-        if (config.Find(WorkShiftConfig.LengthId) is WorkShiftIntSetting minutes)
+        if (config.Find(PluginCore.SettingIds.Length) is WorkShiftIntSetting minutes)
         {
             AddIntRow(layout, minutes, "workshift.lengthminutes", ReasonFor(lockDuringRound: false),
                 minutes.SetPending, minutes.PendingValue);
         }
+
         // —— 哨站燃料 ——
         new GUITextBlock(
-            new RectTransform(new Vector2(1f, TitleHeight), layout.RectTransform),
+            new RectTransform(new Vector2(1f, PluginCore.Tuning.SettingsLayout.TitleHeight), layout.RectTransform),
             TextManager.Get("workshift.settings.title.fuel"),
             null,
             GUIStyle.SubHeadingFont,
             Alignment.CenterLeft);
 
-        AddToggle(layout, config.Find(WorkShiftConfig.BillingId), "workshift.fuelbilling",
+        AddToggle(layout, config.Find(PluginCore.SettingIds.FuelBilling), "workshift.fuelbilling",
             ReasonFor(lockDuringRound: true));
 
-        if (config.Find(WorkShiftConfig.CompensationId) is WorkShiftFloatSetting compensation)
+        if (config.Find(PluginCore.SettingIds.Compensation) is WorkShiftFloatSetting compensation)
         {
             AddFloatRow(layout, compensation, "workshift.fuelcompensation", ReasonFor(lockDuringRound: true),
                 compensation.SetPending, compensation.PendingValue);
@@ -101,32 +84,32 @@ internal static class PluginSettingsUI
 
         // —— 船员 ——
         new GUITextBlock(
-            new RectTransform(new Vector2(1f, TitleHeight), layout.RectTransform),
+            new RectTransform(new Vector2(1f, PluginCore.Tuning.SettingsLayout.TitleHeight), layout.RectTransform),
             TextManager.Get("workshift.settings.title.crew"),
             null,
             GUIStyle.SubHeadingFont,
             Alignment.CenterLeft);
 
-        AddToggle(layout, config.Find(WorkShiftConfig.CrewInSubId), "workshift.crewinsub",
+        AddToggle(layout, config.Find(PluginCore.SettingIds.CrewInSub), "workshift.crewinsub",
             ReasonFor(lockDuringRound: false));
 
         // —— 研究 ——
         new GUITextBlock(
-            new RectTransform(new Vector2(1f, TitleHeight), layout.RectTransform),
+            new RectTransform(new Vector2(1f, PluginCore.Tuning.SettingsLayout.TitleHeight), layout.RectTransform),
             TextManager.Get("workshift.settings.title.research"),
             null,
             GUIStyle.SubHeadingFont,
             Alignment.CenterLeft);
 
-        AddToggle(layout, config.Find(WorkShiftConfig.ResearchPerShiftId), "workshift.researchpershift",
+        AddToggle(layout, config.Find(PluginCore.SettingIds.ResearchPerShift), "workshift.researchpershift",
             ReasonFor(lockDuringRound: true));
     }
 
     /// <summary>按锁定原因挑选悬浮描述：锁住时用锁定说明替换原本的功能说明。</summary>
-    private static LocalizedString Tooltip(string textKey, LockReason reason) => reason switch
+    private static LocalizedString Tooltip(string textKey, SettingLockKind reason) => reason switch
     {
-        LockReason.Round => TextManager.Get("workshift.settings.locked.round"),
-        LockReason.Permission => TextManager.Get("workshift.settings.readonly"),
+        SettingLockKind.Round => TextManager.Get("workshift.settings.locked.round"),
+        SettingLockKind.Permission => TextManager.Get("workshift.settings.readonly"),
         _ => TextManager.Get(textKey + ".tooltip"),
     };
 
@@ -134,17 +117,18 @@ internal static class PluginSettingsUI
     /// 统一的开关行：标签写在勾选框内，只写待应用值，点“应用”时才真正生效。
     /// </summary>
     private static void AddToggle(
-        GUILayoutGroup layout, ISetting? setting, string textKey, LockReason reason)
+        GUILayoutGroup layout, ISetting? setting, string textKey, SettingLockKind reason)
     {
         if (setting is not WorkShiftBoolSetting toggle)
         {
             return;
         }
 
-        bool editable = reason == LockReason.None;
+        bool editable = reason == SettingLockKind.None;
 
         GUITickBox box = new(
-            new RectTransform(new Vector2(1f, RowHeight), layout.RectTransform),
+            new RectTransform(
+                new Vector2(1f, PluginCore.Tuning.SettingsLayout.RowHeight), layout.RectTransform),
             TextManager.Get(textKey))
         {
             ToolTip = Tooltip(textKey, reason),
@@ -167,18 +151,23 @@ internal static class PluginSettingsUI
     }
 
     private static void AddIntRow(
-        GUILayoutGroup layout, WorkShiftIntSetting setting, string textKey, LockReason reason, Action<int> onChange, int initial)
+        GUILayoutGroup layout, WorkShiftIntSetting setting, string textKey, SettingLockKind reason,
+        Action<int> onChange, int initial)
     {
-        bool editable = reason == LockReason.None;
+        bool editable = reason == SettingLockKind.None;
+        float labelWidth = PluginCore.Tuning.SettingsLayout.LabelWidth;
 
-        GUILayoutGroup row = new(new RectTransform(new Vector2(1f, RowHeight), layout.RectTransform), isHorizontal: true);
+        GUILayoutGroup row = new(
+            new RectTransform(
+                new Vector2(1f, PluginCore.Tuning.SettingsLayout.RowHeight), layout.RectTransform),
+            isHorizontal: true);
         GUITextBlock label = new(
-            new RectTransform(new Vector2(LabelWidth, 1f), row.RectTransform),
+            new RectTransform(new Vector2(labelWidth, 1f), row.RectTransform),
             TextManager.Get(textKey),
             textAlignment: Alignment.CenterLeft);
 
         GUINumberInput input = new(
-            new RectTransform(new Vector2(1f - LabelWidth, 1f), row.RectTransform), NumberType.Int)
+            new RectTransform(new Vector2(1f - labelWidth, 1f), row.RectTransform), NumberType.Int)
         {
             ToolTip = Tooltip(textKey, reason),
             MinValueInt = setting.Range.X,
@@ -197,25 +186,30 @@ internal static class PluginSettingsUI
     }
 
     private static void AddFloatRow(
-        GUILayoutGroup layout, FloatSetting setting, string textKey, LockReason reason,
+        GUILayoutGroup layout, FloatSetting setting, string textKey, SettingLockKind reason,
         Action<float> onChange, float initial)
     {
-        bool editable = reason == LockReason.None;
+        bool editable = reason == SettingLockKind.None;
         bool reverting = false;
+        float labelWidth = PluginCore.Tuning.SettingsLayout.LabelWidth;
+        float step = PluginCore.Tuning.Compensation.Step;
 
-        GUILayoutGroup row = new(new RectTransform(new Vector2(1f, RowHeight), layout.RectTransform), isHorizontal: true);
+        GUILayoutGroup row = new(
+            new RectTransform(
+                new Vector2(1f, PluginCore.Tuning.SettingsLayout.RowHeight), layout.RectTransform),
+            isHorizontal: true);
         GUITextBlock label = new(
-            new RectTransform(new Vector2(LabelWidth, 1f), row.RectTransform),
+            new RectTransform(new Vector2(labelWidth, 1f), row.RectTransform),
             TextManager.Get(textKey),
             textAlignment: Alignment.CenterLeft);
 
         GUINumberInput input = new(
-            new RectTransform(new Vector2(1f - LabelWidth, 1f), row.RectTransform), NumberType.Float)
+            new RectTransform(new Vector2(1f - labelWidth, 1f), row.RectTransform), NumberType.Float)
         {
             ToolTip = Tooltip(textKey, reason),
             MinValueFloat = setting.Range.X,
             MaxValueFloat = setting.Range.Y,
-            ValueStep = CompensationStep,
+            ValueStep = step,
             DecimalsToDisplay = 2,
             FloatValue = initial,
             Enabled = editable,
@@ -240,8 +234,7 @@ internal static class PluginSettingsUI
                 return;
             }
 
-            float value = MathF.Round(numberInput.FloatValue / CompensationStep) * CompensationStep;
-            onChange(value);
+            onChange(MathF.Round(numberInput.FloatValue / step) * step);
         };
     }
 
@@ -269,7 +262,9 @@ internal static class PluginSettingsUI
         currentConfig?.RevertLockedSettings();
         ResetControls();
 
-        ShowPrompt(code == 2 ? "workshift.settings.readonly" : "workshift.settings.locked.round.prompt");
+        ShowPrompt(code == ResultCode.NoPermission
+            ? "workshift.settings.readonly"
+            : "workshift.settings.locked.round.prompt");
         RequestSettingsResync();
     }
 

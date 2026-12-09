@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using Barotrauma.Items.Components;
 using HarmonyLib;
 
@@ -10,12 +10,20 @@ internal static class ReactorFuelFreezePatch
 {
     private static bool Prefix(ReactorBase __instance, ref float __result)
     {
-        if (!DockedFuelBilling.ShouldFreeze(__instance.Item))
+        try
         {
+            if (!PluginCore.ShouldFreeze(__instance.Item))
+            {
+                return true;
+            }
+
+            __result = 0f;
+            return false;
+        }
+        catch (Exception e)
+        {
+            PluginCore.LogError("Reactor fuel hook failed: " + e.Message);
             return true;
         }
-
-        __result = 0f;
-        return false;
     }
 }

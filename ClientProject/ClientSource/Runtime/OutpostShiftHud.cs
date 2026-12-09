@@ -21,39 +21,46 @@ internal static class OutpostShiftHud
     /// <summary>跟随 HUD 按钮的创建与销毁，并刷新状态行文本。</summary>
     private static void OnPreUpdate(float deltaTime)
     {
-        GUIButton? button = FindButton();
-        if (button is null)
+        try
         {
-            textBlock = null;
-            anchoredButton = null;
-            return;
-        }
+            GUIButton? button = FindButton();
+            if (button is null)
+            {
+                textBlock = null;
+                anchoredButton = null;
+                return;
+            }
 
-        if (textBlock?.RectTransform.Parent is null || anchoredButton != button)
+            if (textBlock?.RectTransform.Parent is null || anchoredButton != button)
+            {
+                Create(button);
+            }
+
+            if (textBlock is null)
+            {
+                return;
+            }
+
+            bool visible = PluginCore.IsCurrentOutpostOwned();
+            textBlock.Visible = visible;
+            if (!visible)
+            {
+                return;
+            }
+
+            string text = FormatStatus();
+            if (text == cache)
+            {
+                return;
+            }
+
+            cache = text;
+            textBlock.Text = text;
+        }
+        catch (Exception e)
         {
-            Create(button);
+            PluginCore.LogError("Outpost shift HUD update failed: " + e.Message);
         }
-
-        if (textBlock is null)
-        {
-            return;
-        }
-
-        bool visible = OutpostTakeover.IsCurrentOutpostOwned();
-        textBlock.Visible = visible;
-        if (!visible)
-        {
-            return;
-        }
-
-        string text = FormatStatus();
-        if (text == cache)
-        {
-            return;
-        }
-
-        cache = text;
-        textBlock.Text = text;
     }
 
     private static GUIButton? FindButton()
@@ -82,10 +89,10 @@ internal static class OutpostShiftHud
         int elapsed;
         int remaining;
 
-        if (WorkShiftSnapshot.IsActive)
+        if (PluginCore.IsSnapshotActive)
         {
-            elapsed = WorkShiftSnapshot.ElapsedSteps;
-            remaining = WorkShiftSnapshot.RemainingSeconds;
+            elapsed = PluginCore.ElapsedSteps;
+            remaining = PluginCore.RemainingSeconds;
         }
         else if (Plugin.Config is { } config)
         {

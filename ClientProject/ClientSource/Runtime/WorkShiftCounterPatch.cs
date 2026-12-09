@@ -12,27 +12,34 @@ internal static class WorkShiftCounterPatch
 {
     private static void Postfix(GUIComponent __result)
     {
-        if (__result == null)
+        try
         {
-            return;
-        }
-
-        // 计数器内只有「已过班次」与「剩余时间」两个文本块带取值回调，后者创建在后
-        GUITextBlock? remainingLabel = null;
-        foreach (GUITextBlock textBlock in __result.GetAllChildren<GUITextBlock>())
-        {
-            if (textBlock.TextGetter != null)
+            if (__result == null)
             {
-                remainingLabel = textBlock;
+                return;
             }
-        }
 
-        if (remainingLabel == null)
+            // 计数器内只有「已过班次」与「剩余时间」两个文本块带取值回调，后者创建在后
+            GUITextBlock? remainingLabel = null;
+            foreach (GUITextBlock textBlock in __result.GetAllChildren<GUITextBlock>())
+            {
+                if (textBlock.TextGetter != null)
+                {
+                    remainingLabel = textBlock;
+                }
+            }
+
+            if (remainingLabel == null)
+            {
+                return;
+            }
+
+            remainingLabel.TextGetter = GetRemainingTimeText;
+        }
+        catch (Exception e)
         {
-            return;
+            PluginCore.LogError("World step counter hook failed: " + e.Message);
         }
-
-        remainingLabel.TextGetter = GetRemainingTimeText;
     }
 
     /// <summary>按设置的班次长度计算当前班次剩余时间（分:秒）。</summary>
@@ -41,7 +48,7 @@ internal static class WorkShiftCounterPatch
         float roundDuration = GameMain.GameSession?.RoundDuration ?? 0f;
 
         int remainingSeconds = Plugin.Config?.GetRemainingSeconds(roundDuration)
-                               ?? WorkShiftConfig.DefaultMinutes * 60;
+                               ?? PluginCore.Tuning.Shift.DefaultMinutes * 60;
 
         return TextManager.GetWithVariable(
             "timeonmission.remainingvalue",

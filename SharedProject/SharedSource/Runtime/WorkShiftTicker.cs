@@ -1,5 +1,4 @@
 using Barotrauma;
-using Microsoft.Xna.Framework;
 
 namespace EditWorkShiftsTime;
 
@@ -9,31 +8,19 @@ namespace EditWorkShiftsTime;
 /// </summary>
 internal static class WorkShiftTicker
 {
-    /// <summary>检查间隔（秒）。</summary>
-    private const float Interval = 0.25f;
-
     private static float timer;
 
     private static int lastFloor = -1;
 
-    private static bool diagnosed;
-
-
-#if SERVER
-    private static bool IsAuthority => true;
-#else
-    private static bool IsAuthority => GameMain.Client == null;
-#endif
-
-    /// <summary>完成一个班次时触发，参数为完成的班次序号（1..5）。</summary>
-    internal static event Action<int>? ShiftCompleted;
-
     /// <summary>本回合已通过“下一工作班次”手动结算，等新回合再恢复自动派发。</summary>
     private static bool sealedThisRound;
 
+    /// <summary>完成一个班次时触发，参数为完成的班次序号（1..上限）。</summary>
+    internal static event Action<int>? ShiftCompleted;
+
     internal static void Tick(float deltaTime)
     {
-        if (!IsAuthority || sealedThisRound)
+        if (!PluginCore.IsAuthority || sealedThisRound)
         {
             return;
         }
@@ -44,10 +31,9 @@ internal static class WorkShiftTicker
             return;
         }
 
-        timer = Interval;
+        timer = PluginCore.Tuning.TickerInterval;
 
-        if (Plugin.Config is null
-            || GameMain.GameSession is not { IsRunning: true } session)
+        if (Plugin.Config is null || GameMain.GameSession is not { IsRunning: true } session)
         {
             lastFloor = -1;
             return;
@@ -76,12 +62,6 @@ internal static class WorkShiftTicker
             return;
         }
 
-        if (!diagnosed)
-        {
-            diagnosed = true;
-            Plugin.DebugConsole.NewMessage($"[WorkShift] ticker fired: shift={floor} subscribers={ShiftCompleted?.GetInvocationList().Length ?? 0}", Color.White);
-        }
-
         ShiftCompleted?.Invoke(floor);
     }
 
@@ -100,12 +80,11 @@ internal static class WorkShiftTicker
     {
         get
         {
-#if CLIENT
-            if (WorkShiftSnapshot.IsActive)
+            if (PluginCore.IsSnapshotActive)
             {
-                return Math.Max(0, WorkShiftSnapshot.ElapsedSteps);
+                return Math.Max(0, PluginCore.ElapsedSteps);
             }
-#endif
+
             return lastFloor < 0 ? 0 : lastFloor;
         }
     }
@@ -119,14 +98,14 @@ internal static class WorkShiftTicker
     /// </returns>
     internal static int SealAndSettle(int targetSteps)
     {
-        if (!IsAuthority)
+        if (!PluginCore.IsAuthority)
         {
             return -1;
         }
 
         sealedThisRound = true;
 
-        int target = Math.Clamp(targetSteps, 0, CampaignMode.MaxWorldStepsPerRound);
+        int target = Math.Clamp(targetSteps, 0, (int)PluginCore.Tuning.MaxWorldSteps);
         if (lastFloor < 0)
         {
             lastFloor = 0;
@@ -137,10 +116,6 @@ internal static class WorkShiftTicker
             lastFloor++;
             ShiftCompleted?.Invoke(lastFloor);
         }
-
-        Plugin.DebugConsole.NewMessage(
-            $"[WorkShift] shift settled manually: shifts={lastFloor} subscribers={ShiftCompleted?.GetInvocationList().Length ?? 0}",
-            Color.White);
 
         return lastFloor;
     }

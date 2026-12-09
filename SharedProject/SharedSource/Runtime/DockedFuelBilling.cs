@@ -1,9 +1,6 @@
-using Barotrauma;
+﻿using Barotrauma;
 using Barotrauma.Items.Components;
-using Microsoft.Xna.Framework;
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Collections;
 using System.Reflection;
 
 namespace EditWorkShiftsTime;
@@ -14,25 +11,8 @@ namespace EditWorkShiftsTime;
 /// 乙醇发电机只冻结物理消耗，扣减由 DLC 的 <c>ethanol -1/步</c> 生成器负责，避免重复扣。
 /// 仅在权威端执行；离线（哨站未加载）与非己方哨站不介入。
 /// </summary>
-internal static class DockedFuelBilling
+internal static partial class PluginCore
 {
-    /// <summary>反应堆每个世界步扣除一根燃料棒的 1/5。</summary>
-    private const float ReactorFractionPerStep = 0.2f;
-
-    /// <summary>只在权威端结算，避免客户端重复扣减。</summary>
-#if SERVER
-    private static bool IsAuthority => true;
-#else
-    private static bool IsAuthority => GameMain.Client == null;
-#endif
-
-    private static readonly Identifier EthanolGeneratorId = "ethanolpowergenerator".ToIdentifier();
-
-    private static readonly Identifier EthanolItemId = "ethanol".ToIdentifier();
-
-    /// <summary>DLC 中代表哨站燃料的合并资源。</summary>
-    private static readonly Identifier ReactorFuelId = "reactorfuel".ToIdentifier();
-
     /// <summary>处于冻结状态的乙醇瓶（条件值下降会被拦截）。</summary>
     private static readonly HashSet<Item> frozenBottles = new();
 
@@ -41,17 +21,32 @@ internal static class DockedFuelBilling
 
     private static bool cachedIsOwnOutpost;
 
-    /// <summary>哨站本体 + 其扩展模块（对接的 Submarine），每秒刷新一次。</summary>
+    /// <summary>哨站本体 + 其扩展模块（对接的 Submarine），定期刷新。</summary>
     private static HashSet<Submarine> cachedOutpostSubs = new();
 
     private static List<Item> cachedReactorItems = new();
 
-    private static List<Item> cachedGeneratorItems = new();
+    /// <summary>哨站资源结算用的反射句柄：ResourceManager、TryGetResource、Resource.Amount。</summary>
+    private static PropertyInfo? fuelResourceManagerProperty;
 
-    /// <summary>已提示过的跳过原因。</summary>
-    private static readonly HashSet<string> reportedSkips = new();
+    private static MethodInfo? fuelTryGetResourceMethod;
 
-    internal static void Tick(float deltaTime)
+    private static PropertyInfo? fuelAmountProperty;
+
+    private static MethodInfo? fuelServerWriteResourcesMethod;
+
+    /// <summary>只有收集到可用句柄才置位，DLC 晚于插件加载时会重试。</summary>
+    private static bool resourceReflectionResolved;
+
+    /// <summary>DLC 中 GetPersistentOutpostData 与 IsPlayerOwned 的反射句柄。</summary>
+    private readonly record struct OwnOutpostProbe(MethodInfo Get, PropertyInfo Owned);
+
+    /// <summary>所有同名 PersistentOutpostData 类型的探测句柄（客户端 / 服务端 DLC 各有一份）。</summary>
+    private static readonly List<OwnOutpostProbe> ownOutpostProbes = new();
+
+    private static bool IsFuelBillingEnabled => Plugin.Config?.FuelBillingEnabled == true;
+
+    internal static void TickFuelBilling(float deltaTime)
     {
         if (!IsAuthority)
         {
@@ -62,12 +57,12 @@ internal static class DockedFuelBilling
         if (cacheTimer <= 0f)
         {
             RefreshCache();
-            cacheTimer = 1f;
+            cacheTimer = Tuning.OutpostCacheInterval;
         }
 
-        if (!IsEnabled || Level.Loaded?.StartOutpost is not { } outpost || !cachedIsOwnOutpost)
+        if (!IsFuelBillingEnabled || Level.Loaded?.StartOutpost is not { } || !cachedIsOwnOutpost)
         {
-            ClearFreeze();
+            frozenBottles.Clear();
         }
     }
 
@@ -78,44 +73,32 @@ internal static class DockedFuelBilling
     /// </summary>
     internal static void SettleRound(int steps)
     {
-        if (!IsAuthority || steps <= 0 || Level.Loaded?.StartOutpost is null)
+        try
         {
-            return;
-        }
+            if (!IsAuthority || steps <= 0 || Level.Loaded?.StartOutpost is null || !IsFuelBillingEnabled)
+            {
+                return;
+            }
 
-        if (!IsEnabled)
+            RefreshCache();
+            if (!cachedIsOwnOutpost)
+            {
+                return;
+            }
+
+            // 系数固定乘算，不再区分潜艇是否对接
+            ChargeOnce(steps, Plugin.Config!.FuelCompensation);
+        }
+        catch (Exception e)
         {
-            ReportSkip("fuel billing disabled", steps);
-            return;
+            LogError("Outpost fuel settlement failed: " + e.Message);
         }
-
-        RefreshCache();
-        if (!cachedIsOwnOutpost)
-        {
-            ReportSkip("outpost not player owned", steps);
-            return;
-        }
-
-        // 系数固定乘算，不再区分潜艇是否对接
-        ChargeOnce(steps, Plugin.Config!.FuelCompensation);
-    }
-
-    /// <summary>同一种跳过原因只提示一次，避免刷屏又能定位问题。</summary>
-    private static void ReportSkip(string reason, int steps)
-    {
-        if (!reportedSkips.Add(reason))
-        {
-            return;
-        }
-
-        Plugin.DebugConsole.NewMessage(
-            $"[WorkShift] fuel settlement skipped: {reason} (steps={steps})", Color.Yellow);
     }
 
     /// <summary>反应堆是否应冻结燃料消耗。</summary>
     internal static bool ShouldFreeze(Item item)
     {
-        if (!IsEnabled || Level.Loaded?.StartOutpost is not { } outpost || !cachedIsOwnOutpost)
+        if (!IsFuelBillingEnabled || Level.Loaded?.StartOutpost is not { } outpost || !cachedIsOwnOutpost)
         {
             return false;
         }
@@ -130,53 +113,47 @@ internal static class DockedFuelBilling
         return Submarine.MainSub is { } main && item.Submarine == main && IsDockedTo(outpost);
     }
 
-    /// <summary>玩家潜艇是否与哨站对接。</summary>
-    private static bool IsDockedTo(Submarine outpost)
-        => Submarine.MainSub is { } main && (main == outpost || main.GetConnectedSubs().Contains(outpost));
-
     /// <summary>乙醇瓶条件值下降是否应被拦截（冻结期间不允许自然消耗）。</summary>
     internal static bool ShouldSuppressConditionWrite(Item item, float value)
         => value < item.Condition && frozenBottles.Contains(item);
 
     /// <summary>本回合开始或回合结束时重置结算锚点。</summary>
-    internal static void ResetRoundState()
+    internal static void ResetFuelBillingState()
     {
-        ClearFreeze();
+        frozenBottles.Clear();
         cacheTimer = 0f;
         WorkShiftTicker.Reset();
     }
 
-    private static bool IsEnabled => Plugin.Config?.FuelBillingEnabled == true;
+    /// <summary>玩家潜艇是否与哨站对接。</summary>
+    private static bool IsDockedTo(Submarine outpost)
+        => Submarine.MainSub is { } main && (main == outpost || main.GetConnectedSubs().Contains(outpost));
 
     /// <summary>
-    /// 结算一次：按「每个反应堆每步 1/5 根」扣减 DLC 的 reactorfuel 资源。
+    /// 结算一次：按「每个反应堆每步固定比例」扣减 DLC 的 reactorfuel 资源。
     /// 走资源层而非直接改物品条件，是为了让扣减随 ResourceManager 一起存档并同步给客户端。
     /// </summary>
     private static void ChargeOnce(int steps, float multiplier)
     {
         int reactors = cachedReactorItems.Count;
-        float fuelUnits = ReactorFractionPerStep * reactors * steps * multiplier;
+        float fuelUnits = Tuning.ReactorFractionPerStep * reactors * steps * multiplier;
 
-        if (!TryDeductReactorFuel(fuelUnits, out float before, out float after))
+        if (!TryDeductReactorFuel(fuelUnits))
         {
-            ReportSkip("reactorfuel resource unavailable", steps);
+            LogError("Outpost fuel settlement skipped: reactorfuel resource unavailable.");
             return;
         }
 
-        Plugin.DebugConsole.NewMessage(
-            $"[WorkShift] charge: steps={steps} reactors={reactors} multiplier={multiplier:0.00} " +
-            $"fuel={fuelUnits:0.00} reactorfuel={before:0.00}->{after:0.00}",
-            Color.White);
+        Log($"Outpost fuel charged: steps={steps} reactors={reactors} units={fuelUnits:0.00}");
     }
 
     /// <summary>从当前己方哨站的资源里扣减燃料，并同步给客户端。</summary>
-    private static bool TryDeductReactorFuel(float fuelUnits, out float before, out float after)
+    private static bool TryDeductReactorFuel(float fuelUnits)
     {
-        before = 0f;
-        after = 0f;
-
-        ResolveReflection();
-        if (resourceManagerProperty is null || tryGetResourceMethod is null || amountProperty is null
+        ResolveResourceReflection();
+        if (fuelResourceManagerProperty is null
+            || fuelTryGetResourceMethod is null
+            || fuelAmountProperty is null
             || !TryGetOwnOutpostData(out object? data))
         {
             return false;
@@ -184,25 +161,24 @@ internal static class DockedFuelBilling
 
         try
         {
-            if (resourceManagerProperty.GetValue(data) is not { } manager)
+            if (fuelResourceManagerProperty.GetValue(data) is not { } manager)
             {
                 return false;
             }
 
-            object?[] args = { ReactorFuelId, null };
-            if (tryGetResourceMethod.Invoke(manager, args) is not true || args[1] is not { } resource)
+            object?[] args = { Ids.ReactorFuel, null };
+            if (fuelTryGetResourceMethod.Invoke(manager, args) is not true || args[1] is not { } resource)
             {
                 return false;
             }
 
-            before = amountProperty.GetValue(resource) is float amount ? amount : 0f;
-            after = Math.Max(0f, before - fuelUnits);
-            amountProperty.SetValue(resource, after);
+            float before = fuelAmountProperty.GetValue(resource) is float amount ? amount : 0f;
+            fuelAmountProperty.SetValue(resource, Math.Max(0f, before - fuelUnits));
 
             // 单机没有网络服务，同步失败不影响结算本身
             try
             {
-                serverWriteResourcesMethod?.Invoke(data, new object[] { false });
+                fuelServerWriteResourcesMethod?.Invoke(data, new object[] { false });
             }
             catch
             {
@@ -213,20 +189,14 @@ internal static class DockedFuelBilling
         }
         catch (Exception e)
         {
-            WarnOnce("Failed to deduct outpost fuel: " + e.Message, Color.Red);
+            LogError("Failed to deduct outpost fuel: " + e.Message);
             return false;
         }
-    }
-
-    private static void ClearFreeze()
-    {
-        frozenBottles.Clear();
     }
 
     private static void RefreshCache()
     {
         cachedReactorItems = new List<Item>();
-        cachedGeneratorItems = new List<Item>();
         frozenBottles.Clear();
         cachedIsOwnOutpost = false;
         cachedOutpostSubs.Clear();
@@ -237,7 +207,7 @@ internal static class DockedFuelBilling
         }
 
         cachedIsOwnOutpost = ResolveOwnOutpost();
-        if (!cachedIsOwnOutpost || !IsEnabled)
+        if (!cachedIsOwnOutpost || !IsFuelBillingEnabled)
         {
             cachedOutpostSubs.Clear();
             return;
@@ -245,12 +215,11 @@ internal static class DockedFuelBilling
 
         // 哨站的扩展模块也是独立 Submarine，只比对 outpost 会漏掉模块里的反应堆。
         // 但 GetConnectedSubs() 会把对接上来的玩家潜艇也算进来，必须按类型过滤掉，
-        // 否则玩家自己的燃料棒也会被当成哨站消耗每班次扣 20%。
+        // 否则玩家自己的燃料棒也会被当成哨站消耗每班次扣一份。
         HashSet<Submarine> outpostSubs = new() { outpost };
         foreach (Submarine connected in outpost.GetConnectedSubs())
         {
-            SubmarineType type = connected.Info.Type;
-            if (type is SubmarineType.Outpost or SubmarineType.OutpostModule)
+            if (connected.Info.Type is SubmarineType.Outpost or SubmarineType.OutpostModule)
             {
                 outpostSubs.Add(connected);
             }
@@ -269,13 +238,9 @@ internal static class DockedFuelBilling
             {
                 cachedReactorItems.Add(item);
             }
-            else if (IsEthanolGenerator(item))
+            else if (IsEthanolGenerator(item) && item.OwnInventory?.AllItems.FirstOrDefault() is { } bottle)
             {
-                cachedGeneratorItems.Add(item);
-                if (item.OwnInventory?.AllItems.FirstOrDefault() is { } bottle)
-                {
-                    frozenBottles.Add(bottle);
-                }
+                frozenBottles.Add(bottle);
             }
         }
     }
@@ -283,7 +248,7 @@ internal static class DockedFuelBilling
     /// <summary>乙醇发电机：优先按 prefab 标识，兜底按“带电力容器且装着乙醇”识别。</summary>
     private static bool IsEthanolGenerator(Item item)
     {
-        if (item.Prefab.Identifier == EthanolGeneratorId)
+        if (item.Prefab.Identifier == Ids.EthanolGenerator)
         {
             return true;
         }
@@ -293,43 +258,22 @@ internal static class DockedFuelBilling
             return false;
         }
 
-        return contained.Any(it => it.Prefab.Identifier == EthanolItemId || it.HasTag(EthanolItemId));
+        return contained.Any(it => it.Prefab.Identifier == Ids.Ethanol || it.HasTag(Ids.Ethanol));
     }
-
-    /// <summary>DLC 中 GetPersistentOutpostData 与 IsPlayerOwned 的反射句柄。</summary>
-    private readonly record struct OwnOutpostProbe(MethodInfo Get, PropertyInfo Owned);
-
-    /// <summary>所有同名 PersistentOutpostData 类型的探测句柄（客户端 / 服务端 DLC 各有一份）。</summary>
-    private static readonly List<OwnOutpostProbe> ownOutpostProbes = new();
-
-    /// <summary>哨站资源结算用的反射句柄：ResourceManager、TryGetResource、Resource.Amount。</summary>
-    private static PropertyInfo? resourceManagerProperty;
-
-    private static MethodInfo? tryGetResourceMethod;
-
-    private static PropertyInfo? amountProperty;
-
-    private static MethodInfo? serverWriteResourcesMethod;
-
-    /// <summary>只有收集到可用句柄才置位，DLC 晚于插件加载时会重试。</summary>
-    private static bool reflectionResolved;
-
-    /// <summary>反射解析失败的原因只打印一次。</summary>
-    private static bool warnedResolution;
 
     /// <summary>收集 DLC 哨站数据的反射句柄。</summary>
     private static void ResolveReflection()
     {
-        if (reflectionResolved)
+        if (ownOutpostProbes.Count > 0)
         {
             return;
         }
 
         ownOutpostProbes.Clear();
 
-        foreach (Type type in AppDomain.CurrentDomain.GetAssemblies().SelectMany(SafeGetTypes))
+        foreach (Type type in AllTypes())
         {
-            if (type.FullName != "HomeAndHarbor.PersistentOutpostData")
+            if (type.FullName != TypeNames.PersistentOutpostData)
             {
                 continue;
             }
@@ -344,37 +288,35 @@ internal static class DockedFuelBilling
                 ownOutpostProbes.Add(new OwnOutpostProbe(get, owned));
             }
         }
-
-        ResolveResourceReflection();
-
-        reflectionResolved = ownOutpostProbes.Count > 0;
     }
 
     /// <summary>从哨站数据类型继续解析资源管理器与资源读写成员。</summary>
     private static void ResolveResourceReflection()
     {
-        if (ownOutpostProbes.Count == 0)
+        ResolveReflection();
+
+        if (resourceReflectionResolved || ownOutpostProbes.Count == 0)
         {
             return;
         }
 
         Type outpostType = ownOutpostProbes[0].Get.ReturnType;
 
-        resourceManagerProperty = outpostType.GetProperty(
+        fuelResourceManagerProperty = outpostType.GetProperty(
             "ResourceManager", BindingFlags.Public | BindingFlags.Instance);
-        serverWriteResourcesMethod = outpostType.GetMethod(
+        fuelServerWriteResourcesMethod = outpostType.GetMethod(
             "ServerWriteResources", BindingFlags.Public | BindingFlags.Instance,
             null, new[] { typeof(bool) }, null);
 
-        if (resourceManagerProperty is null)
+        if (fuelResourceManagerProperty is null)
         {
             return;
         }
 
-        Type managerType = resourceManagerProperty.PropertyType;
+        Type managerType = fuelResourceManagerProperty.PropertyType;
 
         // TryGetResource 可能有多重载，按参数形态挑「(标识符, out 资源)」那一个
-        tryGetResourceMethod = managerType
+        fuelTryGetResourceMethod = managerType
             .GetMethods(BindingFlags.Public | BindingFlags.Instance)
             .FirstOrDefault(m =>
             {
@@ -386,11 +328,13 @@ internal static class DockedFuelBilling
                        && element.Name == "Resource";
             });
 
-        if (tryGetResourceMethod?.GetParameters() is { Length: 2 } parameters)
+        if (fuelTryGetResourceMethod?.GetParameters() is { Length: 2 } parameters)
         {
             Type? resourceType = parameters[1].ParameterType.GetElementType();
-            amountProperty = resourceType?.GetProperty("Amount", BindingFlags.Public | BindingFlags.Instance);
+            fuelAmountProperty = resourceType?.GetProperty("Amount", BindingFlags.Public | BindingFlags.Instance);
         }
+
+        resourceReflectionResolved = fuelTryGetResourceMethod is not null && fuelAmountProperty is not null;
     }
 
     /// <summary>取当前己方哨站的数据对象；客户端 / 服务端两份 DLC 类型都试一遍。</summary>
@@ -398,8 +342,8 @@ internal static class DockedFuelBilling
     {
         data = null;
 
-        Location? location = Level.Loaded?.StartLocation ?? GameMain.GameSession?.Campaign?.CurrentLocation;
-        if (location is null)
+        ResolveReflection();
+        if (ownOutpostProbes.Count == 0 || CurrentLocation is not { } location)
         {
             return false;
         }
@@ -416,7 +360,7 @@ internal static class DockedFuelBilling
             }
             catch (Exception e)
             {
-                WarnOnce("Outpost data lookup failed: " + e.Message, Color.Red);
+                LogError("Outpost data lookup failed: " + e.Message);
             }
         }
 
@@ -428,14 +372,7 @@ internal static class DockedFuelBilling
     {
         ResolveReflection();
 
-        if (ownOutpostProbes.Count == 0)
-        {
-            WarnOnce("[WorkShift] Home & Harbor DLC unresolved; outpost fuel billing stays inactive.", Color.Yellow);
-            return false;
-        }
-
-        Location? location = Level.Loaded?.StartLocation ?? GameMain.GameSession?.Campaign?.CurrentLocation;
-        if (location is null)
+        if (ownOutpostProbes.Count == 0 || CurrentLocation is not { } location)
         {
             return false;
         }
@@ -452,34 +389,13 @@ internal static class DockedFuelBilling
             }
             catch (Exception e)
             {
-                WarnOnce("Own outpost check failed: " + e.Message, Color.Red);
+                LogError("Own outpost check failed: " + e.Message);
             }
         }
 
         return false;
     }
 
-    /// <summary>只打印一次诊断信息。</summary>
-    private static void WarnOnce(string message, Color color)
-    {
-        if (warnedResolution)
-        {
-            return;
-        }
-
-        warnedResolution = true;
-        Plugin.DebugConsole.NewMessage(message, color);
-    }
-
-    private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch
-        {
-            return Array.Empty<Type>();
-        }
-    }
+    private static Location? CurrentLocation
+        => Level.Loaded?.StartLocation ?? GameMain.GameSession?.Campaign?.CurrentLocation;
 }

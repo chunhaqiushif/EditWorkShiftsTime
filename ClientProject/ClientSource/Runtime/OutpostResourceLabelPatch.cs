@@ -1,9 +1,6 @@
-using Barotrauma;
+﻿using Barotrauma;
 using HarmonyLib;
-using System;
 using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 
 namespace EditWorkShiftsTime;
@@ -18,8 +15,6 @@ namespace EditWorkShiftsTime;
 /// </summary>
 internal static class OutpostResourceLabelPatch
 {
-    private static readonly Identifier ResearchPointsId = "researchpoints".ToIdentifier();
-
     /// <summary>累计格式里代表「过了几个班次」的那段，形如 5‖icon:timestep‖。</summary>
     private const string ShiftCountFormat = "{0}‖icon:timestep‖";
 
@@ -69,15 +64,13 @@ internal static class OutpostResourceLabelPatch
 
             MethodInfo? target = uiType.GetMethod(
                 "GetResourceIndicatorLabel", BindingFlags.NonPublic | BindingFlags.Instance);
-            MethodInfo? postfix = typeof(OutpostResourceLabelPatch).GetMethod(
-                nameof(Postfix), BindingFlags.NonPublic | BindingFlags.Static);
-
-            if (target is null || postfix is null)
+            if (target is null)
             {
+                PluginCore.LogError("Resource indicator label patch skipped: target method not found.");
                 return;
             }
 
-            new Harmony("EditWorkShiftsTime.resourcelabel").Patch(target, postfix: new HarmonyMethod(postfix));
+            PluginCore.Patch(target, nameof(Postfix), postfix: true);
             patched = true;
 
             // 班次结束时立刻刷新一次卡片，不用等界面自带的 5 秒轮询
@@ -86,12 +79,9 @@ internal static class OutpostResourceLabelPatch
         }
         catch (Exception e)
         {
-            Plugin.DebugConsole.NewMessage("Failed to patch resource indicator labels: " + e.Message, Microsoft.Xna.Framework.Color.Red);
+            PluginCore.LogError("Failed to patch resource indicator labels: " + e.Message);
         }
     }
-
-    /// <summary>把界面上的资源卡片数字立即重算一遍。</summary>
-    private static void OnShiftCompleted(int shiftIndex) => RefreshNow();
 
     /// <summary>立即重算一次卡片（班次结束时由派发器或服务端状态广播触发）。</summary>
     internal static void RefreshNow()
@@ -110,6 +100,8 @@ internal static class OutpostResourceLabelPatch
             // 界面没打开或状态不完整时忽略
         }
     }
+
+    private static void OnShiftCompleted(int shiftIndex) => RefreshNow();
 
     /// <summary>后置补丁：替换 / 追加卡片文本。失败时原样返回，不影响原版界面。</summary>
     private static void Postfix(object __instance, object __0, bool __2, ref RichString __result)
@@ -259,7 +251,7 @@ internal static class OutpostResourceLabelPatch
                 {
                     if (item is null
                         || producedIdentifierProperty.GetValue(item) is not Identifier id
-                        || id != ResearchPointsId)
+                        || id != PluginCore.Ids.ResearchPoints)
                     {
                         continue;
                     }
@@ -291,10 +283,10 @@ internal static class OutpostResourceLabelPatch
 
         resolved = true;
 
-        uiType = FindType("HomeAndHarbor.OutpostManagementUI");
-        outpostDataType = FindType("HomeAndHarbor.PersistentOutpostData");
-        Type? generatorType = FindType("HomeAndHarbor.ResourceGenerator");
-        Type? resourcesUiType = FindType("HomeAndHarbor.OutpostResourcesUI");
+        uiType = PluginCore.FindType(PluginCore.TypeNames.OutpostManagementUI);
+        outpostDataType = PluginCore.FindType(PluginCore.TypeNames.PersistentOutpostData);
+        Type? generatorType = PluginCore.FindType(PluginCore.TypeNames.ResourceGenerator);
+        Type? resourcesUiType = PluginCore.FindType(PluginCore.TypeNames.OutpostResourcesUI);
 
         if (uiType is null || outpostDataType is null || generatorType is null || resourcesUiType is null)
         {
@@ -327,23 +319,5 @@ internal static class OutpostResourceLabelPatch
         producedAmountProperty = producedType?.GetProperty("Amount", BindingFlags.Public | BindingFlags.Instance);
 
         return generationMethod is not null && formatAmountMethod is not null;
-    }
-
-    private static Type? FindType(string name)
-    {
-        Type[] all = AppDomain.CurrentDomain.GetAssemblies().SelectMany(SafeGetTypes).ToArray();
-        return all.FirstOrDefault(t => t.FullName == name) ?? all.FirstOrDefault(t => t.Name == name.Split('.').Last());
-    }
-
-    private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch
-        {
-            return Array.Empty<Type>();
-        }
     }
 }

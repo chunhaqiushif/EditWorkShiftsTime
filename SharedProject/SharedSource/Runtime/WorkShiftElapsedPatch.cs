@@ -12,12 +12,20 @@ internal static class WorkShiftElapsedPatch
 {
     private static bool Prefix(float roundDuration, CampaignMode.TransitionType transitionType, ref float __result)
     {
-        if (Plugin.Config is null)
+        try
         {
+            if (Plugin.Config is null)
+            {
+                return true;
+            }
+
+            __result = Plugin.Config.GetElapsedWorldSteps(roundDuration, transitionType);
+            return false;
+        }
+        catch (Exception e)
+        {
+            PluginCore.LogError("Work shift duration override failed: " + e.Message);
             return true;
         }
-
-        __result = Plugin.Config.GetElapsedWorldSteps(roundDuration, transitionType);
-        return false;
     }
 }

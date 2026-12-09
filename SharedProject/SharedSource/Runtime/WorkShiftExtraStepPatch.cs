@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using HarmonyLib;
 using System.Collections.Generic;
 
@@ -29,19 +29,20 @@ internal static class WorkShiftExtraStepPatch
 
     private static void Prefix(ref int steps)
     {
-        bool requested = pendingTarget >= 0;
-
-        if (requested)
+        try
         {
-            steps = pendingTarget;
-            pendingTarget = -1;
+            if (pendingTarget >= 0)
+            {
+                steps = pendingTarget;
+                pendingTarget = -1;
+            }
 
-            Plugin.DebugConsole.NewMessage(
-                $"[WorkShift] progress world: steps={steps} round={GameMain.GameSession?.RoundDuration ?? 0f:0}s",
-                Microsoft.Xna.Framework.Color.White);
+            // 燃料与食物一样，按世界步在回合结束时批量结算
+            PluginCore.SettleRound(steps);
         }
-
-        // 燃料与食物一样，按世界步在回合结束时批量结算
-        DockedFuelBilling.SettleRound(steps);
+        catch (Exception e)
+        {
+            PluginCore.LogError("World progress hook failed: " + e.Message);
+        }
     }
 }

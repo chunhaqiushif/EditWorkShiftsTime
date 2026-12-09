@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using Barotrauma.Networking;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework;
@@ -11,7 +11,7 @@ internal static class OutpostShiftButton
 {
     private const string ButtonStyle = "OutpostManagementBlankButton";
 
-    /// <summary>两个按钮各占父容器宽度的比例（原按钮原本为 0.2；0.28 合计可避开居中的班次计数器）。</summary>
+    /// <summary>两个按钮各占父容器宽度的比例（原按钮原本为 0.2；合计 0.28 可避开居中的班次计数器）。</summary>
     private const float ButtonWidth = 0.14f;
 
     private static Type? uiType;
@@ -31,40 +31,48 @@ internal static class OutpostShiftButton
     /// <summary>每帧同步按钮的宿主与可见性；界面重建后重新插入。</summary>
     private static void OnPreUpdate(float deltaTime)
     {
-        if (!TryResolveType())
+        try
         {
-            injected = null;
-            return;
+            if (!TryResolveType())
+            {
+                injected = null;
+                return;
+            }
+
+            GUIButton? saveButton = GetSaveButton();
+            if (saveButton?.RectTransform.Parent is null)
+            {
+                injected = null;
+                return;
+            }
+
+            if (injected?.RectTransform.Parent is null
+                || injected.RectTransform.Parent != saveButton.RectTransform.Parent)
+            {
+                Inject(saveButton);
+            }
+
+            if (injected is null)
+            {
+                return;
+            }
+
+            bool allowed = IsAllowedToManageOutpost();
+
+            injected.Visible = saveButton.Visible;
+            injected.Enabled = saveButton.Visible && allowed;
+
+            bool showsNoPermission = !allowed;
+            if (tooltipShowsNoPermission != showsNoPermission)
+            {
+                tooltipShowsNoPermission = showsNoPermission;
+                injected.ToolTip = TextManager.Get(
+                    allowed ? "workshift.outpost.nextshift.tooltip" : "outpostbuilderui.nopermissions");
+            }
         }
-
-        GUIButton? saveButton = GetSaveButton();
-        if (saveButton?.RectTransform.Parent is null)
+        catch (Exception e)
         {
-            injected = null;
-            return;
-        }
-
-        if (injected?.RectTransform.Parent is null || injected.RectTransform.Parent != saveButton.RectTransform.Parent)
-        {
-            Inject(saveButton);
-        }
-
-        if (injected is null)
-        {
-            return;
-        }
-
-        bool allowed = IsAllowedToManageOutpost();
-
-        injected.Visible = saveButton.Visible;
-        injected.Enabled = saveButton.Visible && allowed;
-
-        bool showsNoPermission = !allowed;
-        if (tooltipShowsNoPermission != showsNoPermission)
-        {
-            tooltipShowsNoPermission = showsNoPermission;
-            injected.ToolTip = TextManager.Get(
-                allowed ? "workshift.outpost.nextshift.tooltip" : "outpostbuilderui.nopermissions");
+            PluginCore.LogError("Outpost shift button update failed: " + e.Message);
         }
     }
 
@@ -114,11 +122,11 @@ internal static class OutpostShiftButton
     {
         if (GameMain.Client != null)
         {
-            Plugin.GameNetwork.Send(WorkShiftNetHeader.AdvanceShift, new WorkShiftSyncRequest(0));
+            PluginCore.RequestAdvanceShift();
         }
         else
         {
-            WorkShiftSync.AdvanceOneWorkShift();
+            PluginCore.AdvanceOneWorkShift();
         }
     }
 
@@ -130,30 +138,15 @@ internal static class OutpostShiftButton
             return true;
         }
 
-        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        if (PluginCore.FindTypeInAssemblies(PluginCore.TypeNames.OutpostManagementUI) is not { } type)
         {
-            Type? type;
-            try
-            {
-                type = assembly.GetType("HomeAndHarbor.OutpostManagementUI", throwOnError: false);
-            }
-            catch
-            {
-                continue;
-            }
-
-            if (type is null)
-            {
-                continue;
-            }
-
-            uiType = type;
-            instanceField = type.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
-            saveButtonField = type.GetField("saveAndReloadLevelButton", BindingFlags.Instance | BindingFlags.NonPublic);
-            return true;
+            return false;
         }
 
-        return false;
+        uiType = type;
+        instanceField = type.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
+        saveButtonField = type.GetField("saveAndReloadLevelButton", BindingFlags.Instance | BindingFlags.NonPublic);
+        return true;
     }
 
     private static GUIButton? GetSaveButton()

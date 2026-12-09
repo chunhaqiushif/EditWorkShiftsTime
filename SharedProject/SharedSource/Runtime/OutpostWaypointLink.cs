@@ -24,137 +24,161 @@ internal static class OutpostWaypointLink
     /// <summary>连接两个点，并重判两个点的上下文。</summary>
     internal static int TryLink(int idA, int idB, IDebugConsole console)
     {
-        int resolved = Resolve(idA, idB, console, out WayPoint pointA, out WayPoint pointB, out Submarine outpost);
-        if (resolved != Ok)
+        try
         {
-            return resolved;
-        }
+            int resolved = Resolve(idA, idB, console, out WayPoint pointA, out WayPoint pointB, out Submarine outpost);
+            if (resolved != Ok)
+            {
+                return resolved;
+            }
 
-        bool alreadyLinked = pointA.linkedTo.Contains(pointB);
+            bool alreadyLinked = pointA.linkedTo.Contains(pointB);
 
-        if (!alreadyLinked && !HasLineOfSight(pointA, pointB))
-        {
+            if (!alreadyLinked && !HasLineOfSight(pointA, pointB))
+            {
+                console.NewMessage(
+                    WorkShiftText.Format(
+                        "workshift.cmd.waypoint.blocked",
+                        ("[a]", idA.ToString()),
+                        ("[b]", idB.ToString()),
+                        ("[posa]", Position(pointA)),
+                        ("[posb]", Position(pointB))),
+                    Color.Red);
+                return Blocked;
+            }
+
+            // 连接关系是否已存在与上下文是否正确无关，两者都要重判
+            ReportContext(pointA, outpost, console, "A");
+            ReportContext(pointB, outpost, console, "B");
+
+            if (alreadyLinked)
+            {
+                console.NewMessage(
+                    WorkShiftText.Format(
+                        "workshift.cmd.waypoint.alreadylinked",
+                        ("[a]", idA.ToString()),
+                        ("[b]", idB.ToString()),
+                        ("[posa]", Position(pointA)),
+                        ("[posb]", Position(pointB))),
+                    Color.Orange);
+                return AlreadyLinked;
+            }
+
+            pointA.ConnectTo(pointB);
             console.NewMessage(
                 WorkShiftText.Format(
-                    "workshift.cmd.waypoint.blocked",
+                    "workshift.cmd.waypoint.linked",
                     ("[a]", idA.ToString()),
                     ("[b]", idB.ToString()),
                     ("[posa]", Position(pointA)),
                     ("[posb]", Position(pointB))),
-                Color.Red);
+                Color.Lime);
+            return Ok;
+        }
+        catch (Exception e)
+        {
+            PluginCore.LogError("Waypoint link failed: " + e.Message);
             return Blocked;
         }
-
-        // 连接关系是否已存在与上下文是否正确无关，两者都要重判
-        ReportContext(pointA, outpost, console, "A");
-        ReportContext(pointB, outpost, console, "B");
-
-        if (alreadyLinked)
-        {
-            console.NewMessage(
-                WorkShiftText.Format(
-                    "workshift.cmd.waypoint.alreadylinked",
-                    ("[a]", idA.ToString()),
-                    ("[b]", idB.ToString()),
-                    ("[posa]", Position(pointA)),
-                    ("[posb]", Position(pointB))),
-                Color.Orange);
-            return AlreadyLinked;
-        }
-
-        pointA.ConnectTo(pointB);
-        console.NewMessage(
-            WorkShiftText.Format(
-                "workshift.cmd.waypoint.linked",
-                ("[a]", idA.ToString()),
-                ("[b]", idB.ToString()),
-                ("[posa]", Position(pointA)),
-                ("[posb]", Position(pointB))),
-            Color.Lime);
-        return Ok;
     }
 
     /// <summary>断开两个点之间的连接；retype 为真时同时重判两点上下文。</summary>
     internal static int TryDisconnect(int idA, int idB, bool retype, IDebugConsole console)
     {
-        int resolved = Resolve(idA, idB, console, out WayPoint pointA, out WayPoint pointB, out Submarine outpost);
-        if (resolved != Ok)
+        try
         {
-            return resolved;
-        }
+            int resolved = Resolve(idA, idB, console, out WayPoint pointA, out WayPoint pointB, out Submarine outpost);
+            if (resolved != Ok)
+            {
+                return resolved;
+            }
 
-        if (retype)
-        {
-            ReportContext(pointA, outpost, console, "A");
-            ReportContext(pointB, outpost, console, "B");
-        }
+            if (retype)
+            {
+                ReportContext(pointA, outpost, console, "A");
+                ReportContext(pointB, outpost, console, "B");
+            }
 
-        if (!pointA.linkedTo.Contains(pointB))
-        {
+            if (!pointA.linkedTo.Contains(pointB))
+            {
+                console.NewMessage(
+                    WorkShiftText.Format(
+                        "workshift.cmd.waypoint.notlinked",
+                        ("[a]", idA.ToString()),
+                        ("[b]", idB.ToString()),
+                        ("[posa]", Position(pointA)),
+                        ("[posb]", Position(pointB))),
+                    Color.Orange);
+                return retype ? Retyped : NotLinked;
+            }
+
+            pointA.RemoveConnectionTo(pointB);
             console.NewMessage(
                 WorkShiftText.Format(
-                    "workshift.cmd.waypoint.notlinked",
+                    "workshift.cmd.waypoint.disconnected",
                     ("[a]", idA.ToString()),
                     ("[b]", idB.ToString()),
                     ("[posa]", Position(pointA)),
                     ("[posb]", Position(pointB))),
-                Color.Orange);
-            return retype ? Retyped : NotLinked;
+                Color.Lime);
+            return Disconnected;
         }
-
-        pointA.RemoveConnectionTo(pointB);
-        console.NewMessage(
-            WorkShiftText.Format(
-                "workshift.cmd.waypoint.disconnected",
-                ("[a]", idA.ToString()),
-                ("[b]", idB.ToString()),
-                ("[posa]", Position(pointA)),
-                ("[posb]", Position(pointB))),
-            Color.Lime);
-        return Disconnected;
+        catch (Exception e)
+        {
+            PluginCore.LogError("Waypoint disconnect failed: " + e.Message);
+            return Blocked;
+        }
     }
 
     /// <summary>只重判一个或多个点的上下文，不改变连接关系。</summary>
     internal static int TryRetype(IReadOnlyList<int> ids, IDebugConsole console)
     {
-        if (!Level.IsLoadedOutpost || Level.Loaded?.StartOutpost is not { } outpost)
+        try
         {
-            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.notoutpost"), Color.Yellow);
-            return NotInOutpost;
-        }
-
-        List<WayPoint> points = new();
-        foreach (int id in ids)
-        {
-            WayPoint? point = FindWaypoint(id);
-            if (point is null)
+            if (!Level.IsLoadedOutpost || Level.Loaded?.StartOutpost is not { } outpost)
             {
-                console.NewMessage(
-                    WorkShiftText.Format("workshift.cmd.waypoint.notfound", ("[id]", id.ToString())), Color.Yellow);
-                return NotFound;
-            }
-
-            if (point.Submarine != outpost)
-            {
-                console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.notinoutpost"), Color.Yellow);
+                console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.notoutpost"), Color.Yellow);
                 return NotInOutpost;
             }
 
-            if (!points.Contains(point))
+            List<WayPoint> points = new();
+            foreach (int id in ids)
             {
-                points.Add(point);
+                WayPoint? point = FindWaypoint(id);
+                if (point is null)
+                {
+                    console.NewMessage(
+                        WorkShiftText.Format("workshift.cmd.waypoint.notfound", ("[id]", id.ToString())), Color.Yellow);
+                    return NotFound;
+                }
+
+                if (point.Submarine != outpost)
+                {
+                    console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.notinoutpost"), Color.Yellow);
+                    return NotInOutpost;
+                }
+
+                if (!points.Contains(point))
+                {
+                    points.Add(point);
+                }
             }
-        }
 
-        for (int i = 0; i < points.Count; i++)
+            for (int i = 0; i < points.Count; i++)
+            {
+                ReportContext(points[i], outpost, console, $"#{i + 1}");
+            }
+
+            console.NewMessage(
+                WorkShiftText.Format("workshift.cmd.waypoint.retyped", ("[count]", points.Count.ToString())),
+                Color.Lime);
+            return Retyped;
+        }
+        catch (Exception e)
         {
-            ReportContext(points[i], outpost, console, $"#{i + 1}");
+            PluginCore.LogError("Waypoint retype failed: " + e.Message);
+            return NotFound;
         }
-
-        console.NewMessage(
-            WorkShiftText.Format("workshift.cmd.waypoint.retyped", ("[count]", points.Count.ToString())),
-            Color.Lime);
-        return Retyped;
     }
 
     /// <summary>解析两个点并做归属与去重校验。</summary>
@@ -221,7 +245,7 @@ internal static class OutpostWaypointLink
         }
         catch (Exception e)
         {
-            Plugin.DebugConsole.NewMessage("Waypoint visibility check failed: " + e.Message, Color.Red);
+            PluginCore.LogError("Waypoint visibility check failed: " + e.Message);
             return true;
         }
     }

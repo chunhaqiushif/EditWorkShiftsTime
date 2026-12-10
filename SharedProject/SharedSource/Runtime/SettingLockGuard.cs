@@ -38,7 +38,15 @@ internal static partial class PluginCore
     /// <summary>当前端的操作者；服务端为 null（表示由服务端自身写入）。</summary>
     internal static Client? LocalClient => LocalClientPlatform();
 
+    /// <summary>
+    /// 待应用值被非控件来源改写（如原版“恢复默认”）后调用：
+    /// 让设置页控件重新读出待应用值，避免显示与实际不一致。
+    /// </summary>
+    internal static void NotifyPendingRestored() => OnPendingRestored();
+
     private static partial Client? LocalClientPlatform();
 
     static partial void NotifyLockedLocally(SettingLockKind kind);
+
+    static partial void OnPendingRestored();
 }

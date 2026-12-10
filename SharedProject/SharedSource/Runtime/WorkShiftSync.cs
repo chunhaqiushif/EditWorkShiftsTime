@@ -28,18 +28,11 @@ internal static partial class PluginCore
     internal static void RequestUnlockResearch()
         => SendToServer(WorkShiftNetHeader.UnlockResearch, new WorkShiftSyncRequest(0));
 
-    /// <summary>请求连接或断开两个路径点。</summary>
-    internal static void RequestWaypointLink(int a, int b, int flags)
-        => SendToServer(WorkShiftNetHeader.LinkWaypoints, new WorkShiftWaypointLink(a, b, flags));
-
-    /// <summary>把三个被锁定设置的待应用值发给服务端。</summary>
-    internal static void RequestSettingChange(bool fuelBilling, bool researchPerShift, float compensation)
+    /// <summary>把两个被锁定设置的待应用值发给服务端。</summary>
+    internal static void RequestSettingChange(bool fuelBilling, bool researchPerShift)
         => SendToServer(
             WorkShiftNetHeader.SettingChange,
-            new WorkShiftSettingRequest(
-                fuelBilling ? 1 : 0,
-                researchPerShift ? 1 : 0,
-                (int)MathF.Round(compensation * 100f)));
+            new WorkShiftSettingRequest(fuelBilling ? 1 : 0, researchPerShift ? 1 : 0));
 
     /// <summary>客户端 → 服务端发送一条消息；服务端调用时无效果。</summary>
     internal static void SendToServer<TData>(WorkShiftNetHeader header, TData data)
@@ -64,23 +57,6 @@ internal static partial class PluginCore
     /// <summary>结果代码对应的本地化文本键；kind 取值见 <see cref="ResultKind"/>。</summary>
     internal static string ResultTextKey(int kind, int code)
     {
-        if (kind == ResultKind.WaypointLink)
-        {
-            return code switch
-            {
-                0 => "workshift.cmd.waypoint.result.done",
-                1 => "workshift.cmd.waypoint.result.notfound",
-                2 => "workshift.cmd.waypoint.result.notinoutpost",
-                3 => "workshift.cmd.waypoint.result.samepoint",
-                4 => "workshift.cmd.waypoint.result.blocked",
-                5 => "workshift.cmd.waypoint.result.alreadylinked",
-                6 => "workshift.cmd.waypoint.result.notlinked",
-                7 => "workshift.cmd.waypoint.result.disconnected",
-                8 => "workshift.cmd.waypoint.result.retyped",
-                _ => "workshift.cmd.waypoint.result.failed",
-            };
-        }
-
         bool research = kind == ResultKind.UnlockResearch;
         return code switch
         {
@@ -89,6 +65,8 @@ internal static partial class PluginCore
             2 => "workshift.cmd.ownnopermission",
             3 => "workshift.cmd.ownnotdocked",
             5 => "workshift.cmd.researchnone",
+            7 => "workshift.cmd.ownnotclaimable",
+            8 => "workshift.cmd.researchnoprereq",
             _ => research ? "workshift.cmd.researchfailed" : "workshift.cmd.ownfailed",
         };
     }

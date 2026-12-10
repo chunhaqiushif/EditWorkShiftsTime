@@ -24,17 +24,6 @@ internal static partial class PluginCore
         internal const int DefaultMinutes = 10;
     }
 
-    /// <summary>潜艇消耗补偿倍率的取值范围与默认值。</summary>
-    internal static class Compensation
-    {
-        internal const float Min = 1f;
-        internal const float Max = 2f;
-        internal const float Default = 1.05f;
-
-        /// <summary>界面上的步进值。</summary>
-        internal const float Step = 0.1f;
-    }
-
     /// <summary>改时长后当前班次至少保留的剩余时间。</summary>
     internal static class ShiftChange
     {
@@ -68,6 +57,12 @@ internal static partial class PluginCore
         internal const float TitleHeight = 0.08f;
         internal const float RowHeight = 0.07f;
         internal const float LabelWidth = 0.6f;
+
+        /// <summary>说明文字行高。</summary>
+        internal const float DescriptionHeight = 0.1f;
+
+        /// <summary>按键绑定按钮行高。</summary>
+        internal const float KeyRowHeight = 0.1f;
     }
 
     /// <summary>战役地图 HUD 的绘制偏移。</summary>
@@ -78,6 +73,16 @@ internal static partial class PluginCore
 
         /// <summary>本段文本与 LAT / LON 之间的间距。</summary>
         internal const float Gap = 16f;
+    }
+
+    /// <summary>哨站管理按钮下方倒计时的变色阈值（秒）。</summary>
+    internal static class CountdownColors
+    {
+        /// <summary>剩余时间小于等于该值转黄；大于该值为灰。</summary>
+        internal const int YellowAtOrBelow = 60;
+
+        /// <summary>剩余时间小于该值转红。</summary>
+        internal const int RedBelow = 30;
     }
     }
 }

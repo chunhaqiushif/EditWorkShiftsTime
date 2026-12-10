@@ -48,8 +48,16 @@ internal static partial class PluginCore
     /// <summary>内容加载完成后再尝试一次：DLC 程序集可能在插件 Init 之后才可解析。</summary>
     internal static void InstallResearchPatch()
     {
-        if (researchPatched || !ResolveResearch() || researchTickMethod is null)
+        if (researchPatched)
         {
+            return;
+        }
+
+        if (!ResolveResearch() || researchTickMethod is null)
+        {
+            // DLC 程序集尚未加载：Init / OnContentLoaded 时很常见。
+            // 这里不能标记为已装，否则永远不会再重试——而 OnShiftCompleted 会重新解析成功，
+            // 结果就是「模组自己加点正常、原版那次没人拦」，表现为一次班次加 2 点。
             return;
         }
 
@@ -61,7 +69,20 @@ internal static partial class PluginCore
     {
         try
         {
-            if (!IsAuthority || Plugin.Config?.ResearchBilledPerShift != true || !ResolveResearch())
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            if (Plugin.Config?.ResearchBilledPerShift != true)
+            {
+                return;
+            }
+
+            // 兜底：若 Init / OnContentLoaded 时 DLC 尚未加载，拦截补丁此时才装得上
+            InstallResearchPatch();
+
+            if (!ResolveResearch())
             {
                 return;
             }
@@ -166,9 +187,12 @@ internal static partial class PluginCore
     {
         try
         {
-            return manualTick
-                   || Plugin.Config?.ResearchBilledPerShift != true
-                   || !ProducesResearchPoints(__instance);
+            bool produces = ProducesResearchPoints(__instance);
+            bool allow = manualTick
+                         || Plugin.Config?.ResearchBilledPerShift != true
+                         || !produces;
+
+            return allow;
         }
         catch (Exception e)
         {

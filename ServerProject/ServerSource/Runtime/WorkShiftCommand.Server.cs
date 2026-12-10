@@ -36,9 +36,10 @@ internal static partial class PluginCore
             return;
         }
 
+        int code = TryTakeOver();
         console.NewMessage(
-            WorkShiftText.Get(TryTakeOver() ? "workshift.cmd.owndone" : "workshift.cmd.ownfailed"),
-            Color.Lime);
+            WorkShiftText.Get(ResultTextKey(ResultKind.TakeOver, code)),
+            code == ResultCode.Ok ? Color.Lime : Color.Yellow);
     }
 
     /// <summary>服务端控制台：直接完成当前研究。</summary>
@@ -54,41 +55,5 @@ internal static partial class PluginCore
         console.NewMessage(
             WorkShiftText.Get(ResultTextKey(ResultKind.UnlockResearch, code)),
             code == 0 ? Color.Lime : Color.Yellow);
-    }
-
-    /// <summary>服务端控制台：按 ID 连接两个哨站路径点。</summary>
-    static partial void ExecuteLinkWaypoint(IDebugConsole console, string[] args)
-    {
-        if (!CheatsEnabled)
-        {
-            console.NewMessage(WorkShiftText.Get("workshift.cmd.ownnocheats"), Color.Yellow);
-            return;
-        }
-
-        if (!TryParseArgs(args, out List<int> ids, out bool disconnect, out bool retype))
-        {
-            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.usage"), Color.Yellow);
-            return;
-        }
-
-        if (retype && !disconnect)
-        {
-            OutpostWaypointLink.TryRetype(ids, console);
-            return;
-        }
-
-        if (ids.Count != 2)
-        {
-            console.NewMessage(WorkShiftText.Get("workshift.cmd.waypoint.twoonly"), Color.Yellow);
-            return;
-        }
-
-        if (disconnect)
-        {
-            OutpostWaypointLink.TryDisconnect(ids[0], ids[1], retype, console);
-            return;
-        }
-
-        OutpostWaypointLink.TryLink(ids[0], ids[1], console);
     }
 }

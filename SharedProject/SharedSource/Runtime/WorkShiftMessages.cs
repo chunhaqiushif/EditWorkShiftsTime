@@ -6,42 +6,28 @@ namespace EditWorkShiftsTime;
 [NetworkSerialize]
 public readonly record struct WorkShiftState(int ElapsedSteps, int RemainingSeconds, int ShiftMinutes) : INetSerializableStruct;
 
-/// <summary>客户端请求修改「巡回中锁定」的设置；浮点倍率按百分数编码。</summary>
+/// <summary>客户端请求修改「巡回中锁定」的设置。</summary>
 [NetworkSerialize]
-public readonly record struct WorkShiftSettingRequest(int FuelBilling, int ResearchPerShift, int CompensationPercent) : INetSerializableStruct;
+public readonly record struct WorkShiftSettingRequest(int FuelBilling, int ResearchPerShift) : INetSerializableStruct;
 
 /// <summary>客户端发起的手动同步请求（无负载）。</summary>
 [NetworkSerialize]
 public readonly record struct WorkShiftSyncRequest(int Reserved) : INetSerializableStruct;
 
 /// <summary>
-/// 指令处理结果。Kind 0 哨站接管、1 研究解锁、2 路径点连接、3 设置修改；
-/// Code 0 成功、1 未启用作弊、2 无权限、3 未停靠、4 执行失败、5 无进行中的研究、6 巡回中锁定。
+/// 指令处理结果。Kind 0 哨站接管、1 研究解锁、2 设置修改；
+/// Code 0 成功、1 未启用作弊、2 无权限、3 未停靠、4 执行失败、5 无进行中的研究、
+/// 6 巡回中锁定、7 该哨站不可变更归属、8 研究前置条件已不满足。
 /// </summary>
 [NetworkSerialize]
 public readonly record struct WorkShiftResult(int Kind, int Code) : INetSerializableStruct;
-
-/// <summary>按 ID 连接或断开两个路径点的请求；Flags 位 0 = 断开、位 1 = 重判类型。</summary>
-[NetworkSerialize]
-public readonly record struct WorkShiftWaypointLink(int A, int B, int Flags) : INetSerializableStruct;
-
-/// <summary>路径点请求的 Flags 位含义。</summary>
-internal static class WaypointLinkFlags
-{
-    /// <summary>断开而非连接。</summary>
-    internal const int Disconnect = 1;
-
-    /// <summary>重新判定路径点类型。</summary>
-    internal const int Retype = 2;
-}
 
 /// <summary>指令处理结果的 Kind 取值。</summary>
 internal static class ResultKind
 {
     internal const int TakeOver = 0;
     internal const int UnlockResearch = 1;
-    internal const int WaypointLink = 2;
-    internal const int SettingChange = 3;
+    internal const int SettingChange = 2;
 }
 
 /// <summary>指令处理结果的 Code 取值。</summary>
@@ -54,4 +40,10 @@ internal static class ResultCode
     internal const int Failed = 4;
     internal const int NoResearch = 5;
     internal const int LockedDuringRound = 6;
+
+    /// <summary>该哨站不允许变更归属（如预生成的 fallback 哨站）。</summary>
+    internal const int NotClaimable = 7;
+
+    /// <summary>研究的技能/设施前置条件已不满足，原版会清空当前研究。</summary>
+    internal const int NoPrerequisites = 8;
 }

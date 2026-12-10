@@ -27,7 +27,7 @@ internal static class WorkShiftExtraStepPatch
     /// <summary>丢弃未消费的请求（新回合开始时调用）。</summary>
     internal static void Clear() => pendingTarget = -1;
 
-    private static void Prefix(ref int steps)
+    private static void Prefix(ref int steps, CampaignMode.TransitionType __1)
     {
         try
         {
@@ -39,6 +39,10 @@ internal static class WorkShiftExtraStepPatch
 
             // 燃料与食物一样，按世界步在回合结束时批量结算
             PluginCore.SettleRound(steps);
+
+            // 按班次结算的模块（研究点等）补齐到本次推进的步数：
+            // 航道回合通常短于一整班，回合内派发器不会触发，原版那次又已被拦截。
+            PluginCore.SettleShifts(steps);
         }
         catch (Exception e)
         {

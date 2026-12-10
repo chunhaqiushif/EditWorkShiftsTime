@@ -31,8 +31,6 @@ internal static partial class PluginCore
             WorkShiftNetHeader.TakeOverOutpost, OnTakeOverOutpostRequest);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSyncRequest>(
             WorkShiftNetHeader.UnlockResearch, OnUnlockResearchRequest);
-        network.RegisterHandler<WorkShiftNetHeader, WorkShiftWaypointLink>(
-            WorkShiftNetHeader.LinkWaypoints, OnLinkWaypointsRequest);
         network.RegisterHandler<WorkShiftNetHeader, WorkShiftSettingRequest>(
             WorkShiftNetHeader.SettingChange, OnSettingChangeRequest);
     }
@@ -144,9 +142,7 @@ internal static partial class PluginCore
             int code = CheckCheatAndPermission(client);
             if (code == ResultCode.Ok)
             {
-                code = !Level.IsLoadedOutpost ? ResultCode.NotDocked
-                    : !TryTakeOver() ? ResultCode.Failed
-                    : ResultCode.Ok;
+                code = !Level.IsLoadedOutpost ? ResultCode.NotDocked : TryTakeOver();
             }
 
             SendResult(client, ResultKind.TakeOver, code);
@@ -175,34 +171,6 @@ internal static partial class PluginCore
         {
             LogError("Failed to handle research unlock request: " + e.Message);
             SendResult(client, ResultKind.UnlockResearch, ResultCode.Failed);
-        }
-    }
-
-    /// <summary>处理客户端的路径点连接请求：需要作弊已启用且有哨站管理权限，结果回发给请求方。</summary>
-    private static void OnLinkWaypointsRequest(WorkShiftWaypointLink request, Client client)
-    {
-        try
-        {
-            int code = CheckCheatAndPermission(client);
-            if (code == ResultCode.Ok)
-            {
-                bool disconnect = (request.Flags & WaypointLinkFlags.Disconnect) != 0;
-                bool retype = (request.Flags & WaypointLinkFlags.Retype) != 0;
-
-                code = disconnect
-                    ? OutpostWaypointLink.TryDisconnect(request.A, request.B, retype, Plugin.DebugConsole)
-                    : retype
-                        ? OutpostWaypointLink.TryRetype(
-                            request.B > 0 ? new[] { request.A, request.B } : new[] { request.A }, Plugin.DebugConsole)
-                        : OutpostWaypointLink.TryLink(request.A, request.B, Plugin.DebugConsole);
-            }
-
-            SendResult(client, ResultKind.WaypointLink, code);
-        }
-        catch (Exception e)
-        {
-            LogError("Failed to handle waypoint link request: " + e.Message);
-            SendResult(client, ResultKind.WaypointLink, ResultCode.Failed);
         }
     }
 
@@ -273,8 +241,7 @@ internal static partial class PluginCore
             {
                 Plugin.Config?.ApplyLockedSettings(
                     request.FuelBilling != 0,
-                    request.ResearchPerShift != 0,
-                    request.CompensationPercent / 100f);
+                    request.ResearchPerShift != 0);
             }
 
             Plugin.GameNetwork.SendToClient(

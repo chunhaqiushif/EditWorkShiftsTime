@@ -46,6 +46,21 @@ internal sealed class WorkShiftBoolSetting : BooleanSetting
         onChanged();
     }
 
+    /// <summary>
+    /// 恢复默认只改待应用值，由“应用”提交；未获准修改（巡回中锁定 / 无权限）时跳过。
+    /// 基类实现会直接写已生效值，导致不点“应用”也会生效。
+    /// </summary>
+    public override void ResetToDefault()
+    {
+        if (!PluginCore.AllowOrRevert(this))
+        {
+            return;
+        }
+
+        PendingValue = DefaultValue;
+        PluginCore.NotifyPendingRestored();
+    }
+
     public override void ReadMessage(IReadMessage readMessage)
     {
         base.ReadMessage(readMessage);

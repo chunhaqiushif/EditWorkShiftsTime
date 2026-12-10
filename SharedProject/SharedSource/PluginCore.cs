@@ -28,6 +28,9 @@ internal static partial class PluginCore
     /// <summary>新回合开始：复位换算基准、结算锚点与快照。</summary>
     internal static void OnRoundStarted()
     {
+        // DLC 可能在插件 Init 之后才加载：每次回合开始都补装一次拦截补丁
+        InstallResearchPatch();
+
         WorkShiftExtraStepPatch.Clear();
         ClearSnapshot();
         Plugin.Config?.ResetRoundState();
@@ -38,6 +41,31 @@ internal static partial class PluginCore
 
     /// <summary>当前端是否是权威端（服务端、或单机时的本机）。</summary>
     internal static bool IsAuthority => IsAuthorityPlatform();
+
+    /// <summary>
+    /// 回合结束时把「按班次结算」的模块补齐到本次推进的步数。
+    /// <para>
+    /// 与 <see cref="SettleRound"/> 不同，这里**不做位置判定**：研究点归属战役全局，
+    /// 与玩家身处自家哨站、他人哨站还是航道无关，只与过去了几个班次有关。
+    /// </para>
+    /// 仅在该开关开启时执行，关闭时行为与不装本模组一致。
+    /// </summary>
+    internal static void SettleShifts(int steps)
+    {
+        try
+        {
+            if (Plugin.Config?.ResearchBilledPerShift != true)
+            {
+                return;
+            }
+
+            WorkShiftTicker.SettleTo(steps);
+        }
+        catch (Exception e)
+        {
+            LogError("Work shift settlement failed: " + e.Message);
+        }
+    }
 
     // —— 各端实现 ——
 

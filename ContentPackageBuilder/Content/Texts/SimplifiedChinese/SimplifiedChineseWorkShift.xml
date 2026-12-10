@@ -2,13 +2,13 @@
 <infotexts language="Simplified Chinese" nowhitespace="true" translatedname="中文(简体)">
 
   <workshift.lengthminutes>工作班次时长（分钟）</workshift.lengthminutes>
-  <workshift.lengthminutes.tooltip>现实中一个工作班次持续的时长，原版为 10 分钟。班次越长，世界推进、任务期限和商店刷新越慢。联机时仅主持人可修改。</workshift.lengthminutes.tooltip>
+  <workshift.lengthminutes.tooltip>一个工作班次持续的时长，默认为 10 分钟。联机时仅主持人可修改。</workshift.lengthminutes.tooltip>
 
   <workshift.hud.remaining>工作班次剩余 [remaining]</workshift.hud.remaining>
 
   <workshift.outpost.nextshift>下一工作班次</workshift.outpost.nextshift>
-  <workshift.outpost.nextshift.tooltip>结束本回合并按原版规则推进整班：不足一班的零头舍去、最少推进 1 班，然后重新加载当前哨站。</workshift.outpost.nextshift.tooltip>
-  <workshift.outpost.nextshift.confirm>是否进入下一个工作班次并重新加载关卡？\n注意：若站点正被入侵或袭击，推进班次可能使站点立即陷入危险！</workshift.outpost.nextshift.confirm>
+  <workshift.outpost.nextshift.tooltip>结束本回合并进入下一个工作班次，会重新加载当前哨站。</workshift.outpost.nextshift.tooltip>
+  <workshift.outpost.nextshift.confirm>是否进入下一个工作班次并重新加载？\n注意：若站点正被入侵或袭击，推进班次可能使站点立即陷入危险！</workshift.outpost.nextshift.confirm>
 
   <workshift.log.duration>当前工作班次时长：[minutes] 分钟</workshift.log.duration>
 
@@ -22,68 +22,37 @@
   <workshift.cmd.advanced>[client] 推进了一个工作班次。</workshift.cmd.advanced>
   <workshift.cmd.nopermission>[client] 缺少管理哨站的权限，已拒绝推进工作班次。</workshift.cmd.nopermission>
 
-  <workshift.cmd.ownnocheats>需要先启用作弊（enablecheats）才能接管哨站。</workshift.cmd.ownnocheats>
+  <workshift.cmd.ownnocheats>执行该指令前需要先启用作弊（enablecheats）。</workshift.cmd.ownnocheats>
   <workshift.cmd.owndone>已接管当前停靠的哨站。</workshift.cmd.owndone>
   <workshift.cmd.ownfailed>无法接管哨站：当前未停靠哨站，或未启用 Home &amp; Harbor DLC。</workshift.cmd.ownfailed>
   <workshift.cmd.ownrequested>已请求服务端接管当前哨站。</workshift.cmd.ownrequested>
-  <workshift.cmd.ownrefused>已拒绝 [client] 的哨站接管请求：需要启用作弊且具备哨站管理权限。</workshift.cmd.ownrefused>
   <workshift.cmd.ownnopermission>你没有管理该哨站的相应权限。</workshift.cmd.ownnopermission>
   <workshift.cmd.ownnotdocked>当前没有停靠在任何哨站。</workshift.cmd.ownnotdocked>
+  <workshift.cmd.ownnotclaimable>无法接管：该哨站是自动生成的备用哨站，不能变更归属。</workshift.cmd.ownnotclaimable>
 
   <workshift.cmd.researchdone>已立即完成当前研究。</workshift.cmd.researchdone>
   <workshift.cmd.researchnone>当前没有正在进行的研究。</workshift.cmd.researchnone>
-  <workshift.cmd.researchfailed>无法完成研究：当前未拥有哨站，或未启用 Home &amp; Harbor DLC。</workshift.cmd.researchfailed>
+  <workshift.cmd.researchnoprereq>无法完成研究：当前研究的前置条件已不满足，请重新选择一项研究。</workshift.cmd.researchnoprereq>
+  <workshift.cmd.researchfailed>无法完成研究：当前不在战役中，或研究系统不可用（需要 Home &amp; Harbor DLC）。</workshift.cmd.researchfailed>
   <workshift.cmd.researchrequested>已请求服务端完成当前研究。</workshift.cmd.researchrequested>
 
-  <workshift.cmd.waypoint.usage>用法：fixoutpostwaypoint &lt;ID...&gt; [disconnect] [retype]</workshift.cmd.waypoint.usage>
-  <workshift.cmd.waypoint.requested>已请求服务端连接这两个路径点。</workshift.cmd.waypoint.requested>
-  <workshift.cmd.waypoint.notoutpost>当前没有停靠在哨站，无法连接路径点。</workshift.cmd.waypoint.notoutpost>
-  <workshift.cmd.waypoint.notfound>找不到 ID 为 [id] 的路径点。</workshift.cmd.waypoint.notfound>
-  <workshift.cmd.waypoint.samepoint>两个参数指向同一个路径点。</workshift.cmd.waypoint.samepoint>
-  <workshift.cmd.waypoint.notinoutpost>指定的路径点不属于当前哨站。</workshift.cmd.waypoint.notinoutpost>
-  <workshift.cmd.waypoint.alreadylinked>A [a]（[posa]）与 B [b]（[posb]）原本已经连接（未新增连接，已重新判定上下文）。</workshift.cmd.waypoint.alreadylinked>
-  <workshift.cmd.waypoint.blocked>A [a]（[posa]）与 B [b]（[posb]）之间被结构阻挡，未连接。</workshift.cmd.waypoint.blocked>
-  <workshift.cmd.waypoint.linked>已连接 A [a]（[posa]）与 B [b]（[posb]）。</workshift.cmd.waypoint.linked>
-  <workshift.cmd.waypoint.context.door>[label] 路径点 [id]（[pos]）判定为门（连接点 [gap]）。</workshift.cmd.waypoint.context.door>
-  <workshift.cmd.waypoint.context.gap>[label] 路径点 [id]（[pos]）判定为开放通道（连接点 [gap]）。</workshift.cmd.waypoint.context.gap>
-  <workshift.cmd.waypoint.context.ladder>[label] 路径点 [id]（[pos]）判定为梯子。</workshift.cmd.waypoint.context.ladder>
-  <workshift.cmd.waypoint.context.stairs>[label] 路径点 [id]（[pos]）判定为楼梯。</workshift.cmd.waypoint.context.stairs>
-  <workshift.cmd.waypoint.context.ground>[label] 路径点 [id]（[pos]）判定为普通地面点。</workshift.cmd.waypoint.context.ground>
-  <workshift.cmd.waypoint.door.disabled>[label] 路径点 [id] 的连接点当前处于禁用状态（未改动）。</workshift.cmd.waypoint.door.disabled>
-  <workshift.cmd.waypoint.result.done>路径点已连接。</workshift.cmd.waypoint.result.done>
-  <workshift.cmd.waypoint.result.notfound>找不到指定的路径点。</workshift.cmd.waypoint.result.notfound>
-  <workshift.cmd.waypoint.result.notinoutpost>该路径点不属于当前哨站。</workshift.cmd.waypoint.result.notinoutpost>
-  <workshift.cmd.waypoint.result.samepoint>两个参数指向同一个路径点。</workshift.cmd.waypoint.result.samepoint>
-  <workshift.cmd.waypoint.result.blocked>两点之间被结构阻挡，未连接。</workshift.cmd.waypoint.result.blocked>
-  <workshift.cmd.waypoint.result.alreadylinked>两点已经连接。</workshift.cmd.waypoint.result.alreadylinked>
-  <workshift.cmd.waypoint.result.failed>连接失败。</workshift.cmd.waypoint.result.failed>
-
-  <workshift.cmd.waypoint.notlinked>A [a]（[posa]）与 B [b]（[posb]）原本就没有连接。</workshift.cmd.waypoint.notlinked>
-  <workshift.cmd.waypoint.disconnected>已断开 A [a]（[posa]）与 B [b]（[posb]）之间的连接。</workshift.cmd.waypoint.disconnected>
-  <workshift.cmd.waypoint.result.notlinked>两点原本没有连接。</workshift.cmd.waypoint.result.notlinked>
-  <workshift.cmd.waypoint.result.disconnected>已断开连接。</workshift.cmd.waypoint.result.disconnected>
-  <workshift.cmd.waypoint.retyped>已重新判定 [count] 个路径点的类型（连接关系未改动）。</workshift.cmd.waypoint.retyped>
-  <workshift.cmd.waypoint.result.retyped>已重新判定路径点类型。</workshift.cmd.waypoint.result.retyped>
-  <workshift.cmd.waypoint.twoonly>连接或断开需要恰好两个路径点 ID。</workshift.cmd.waypoint.twoonly>
-  <workshift.fuelbilling>哨站燃料按班次结算</workshift.fuelbilling>
-  <workshift.fuelbilling.tooltip>开启后，己方哨站的反应堆与乙醇发电机在巡回期间不再连续消耗；回合结束时按本回合经过的工作班次数一次性结算，并固定乘以下方的补偿倍率。</workshift.fuelbilling.tooltip>
-  <workshift.fuelcompensation>哨站消耗补偿倍率</workshift.fuelcompensation>
-  <workshift.fuelcompensation.tooltip>固定乘在哨站每班次的燃料消耗上：1.00 表示不做补偿，1.05 表示在基础消耗上补 5%。范围 1.00–2.00，步进 0.05。</workshift.fuelcompensation.tooltip>
+  <workshift.fuelbilling>哨站燃料冻结</workshift.fuelbilling>
+  <workshift.fuelbilling.tooltip>开启后，己方哨站的反应堆与酒精发电机在本回合内停止消耗燃料；改在回合结束时按工作班次数结算。</workshift.fuelbilling.tooltip>
   <workshift.settings.title>工作班次设置</workshift.settings.title>
   <workshift.settings.readonly>你没有修改模组设置的权限，当前为只读。</workshift.settings.readonly>
-  <workshift.settings.title.fuel>哨站燃料设置</workshift.settings.title.fuel>
-  <workshift.settings.readonly.fuel>你没有修改模组设置的权限，当前为只读。</workshift.settings.readonly.fuel>
-  <workshift.settings.blank></workshift.settings.blank>
-  <workshift.settings.apply.tooltip>把页面上的改动写入设置，写入后立即生效。</workshift.settings.apply.tooltip>
   <workshift.settings.title.crew>船员生成</workshift.settings.title.crew>
   <workshift.crewinsub>船员生成在潜艇内</workshift.crewinsub>
   <workshift.crewinsub.tooltip>开启后，回合开始时玩家与 NPC 船员都生成在潜艇内，而不是哨站里；任务自带的强制出生设置优先。</workshift.crewinsub.tooltip>
-  <workshift.settings.title.research>研究结算</workshift.settings.title.research>
   <workshift.researchpershift>研究进度按班次结算</workshift.researchpershift>
-  <workshift.researchpershift.tooltip>开启后，每个工作班次结束时为己方哨站结算一次研究点数，替代原版的世界步结算。</workshift.researchpershift.tooltip>
-  <workshift.settings.locked.round>该设置只能在巡回开始前修改。</workshift.settings.locked.round>
-  <workshift.settings.locked.round.prompt>当前巡回已经开始，燃料与研究相关设置只能在巡回开始前修改。\n本次改动已被拒绝，选项已恢复原值。</workshift.settings.locked.round.prompt>
+  <workshift.researchpershift.tooltip>位于哨站时，研究点数会在1个工作班次结束时立刻结算。</workshift.researchpershift.tooltip>
+  <workshift.settings.locked.round>该设置只能在回合开始前修改。</workshift.settings.locked.round>
+  <workshift.settings.locked.round.prompt>当前回合已经开始，燃料与研究相关设置只能在回合开始前修改。\n本次改动已被拒绝，选项已恢复原值。</workshift.settings.locked.round.prompt>
+
+  <workshift.settings.title.hotkey>快捷键</workshift.settings.title.hotkey>
+  <workshift.outposthotkey.description>已拥有哨站时，按此键打开或关闭哨站管理界面；\n点击下方按钮后按下按键改绑，Esc 取消，改绑后点击“应用”生效。</workshift.outposthotkey.description>
+  <workshift.outposthotkey.awaiting>请按键…（Esc 取消）</workshift.outposthotkey.awaiting>
 
   <workshift.ui.cumulative>[value]\n([generation]|[shifts])</workshift.ui.cumulative>
   <workshift.ui.researchtotal>([generation]/‖icon:timestep‖)</workshift.ui.researchtotal>
+  <workshift.ui.productioncapped>‖color:gui.red‖已达产出上限‖end‖</workshift.ui.productioncapped>
 </infotexts>

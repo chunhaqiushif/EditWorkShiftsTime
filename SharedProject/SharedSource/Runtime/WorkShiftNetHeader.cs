@@ -19,14 +19,11 @@ public enum WorkShiftNetHeader
     /// <summary>客户端 → 服务端：接管当前停靠的哨站。</summary>
     TakeOverOutpost = 3,
 
-    /// <summary>服务端 → 客户端：哨站接管、研究解锁、路径点连接与设置修改的处理结果。</summary>
+    /// <summary>服务端 → 客户端：哨站接管、研究解锁与设置修改的处理结果。</summary>
     CommandResult = 4,
 
     /// <summary>客户端 → 服务端：立即完成当前研究。</summary>
     UnlockResearch = 5,
-
-    /// <summary>客户端 → 服务端：按 ID 连接两个哨站路径点。</summary>
-    LinkWaypoints = 6,
 
     /// <summary>客户端 → 服务端：请求修改巡回中锁定的设置。</summary>
     SettingChange = 7,

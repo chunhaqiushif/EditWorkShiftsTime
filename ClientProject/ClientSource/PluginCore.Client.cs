@@ -19,6 +19,8 @@ internal static partial class PluginCore
 
     static partial void NotifyLockedLocally(SettingLockKind kind) => PluginSettingsUI.OnLockedLocally(kind);
 
+    static partial void OnPendingRestored() => PluginSettingsUI.RefreshFromPending();
+
     private static partial bool TryRequestRemoteChangePlatform(bool lockDuringRound)
     {
         if (!lockDuringRound || GameMain.NetworkMember is not { IsClient: true })
@@ -66,7 +68,7 @@ internal static partial class PluginCore
         }
     }
 
-    /// <summary>把三个被锁定设置的待应用值发给服务端。</summary>
+    /// <summary>把两个被锁定设置的待应用值发给服务端。</summary>
     private static void SendLockedChangeRequest()
     {
         float now = (float)Timing.TotalTimeUnpaused;
@@ -82,7 +84,7 @@ internal static partial class PluginCore
             return;
         }
 
-        RequestSettingChange(config.BillingPending, config.ResearchPending, config.CompensationPending);
+        RequestSettingChange(config.BillingPending, config.ResearchPending);
     }
 
     /// <summary>服务端回传的指令处理结果。</summary>

@@ -24,7 +24,8 @@ internal static partial class PluginCore
     /// <summary>哨站本体 + 其扩展模块（对接的 Submarine），定期刷新。</summary>
     private static HashSet<Submarine> cachedOutpostSubs = new();
 
-    private static List<Item> cachedReactorItems = new();
+    /// <summary>己方哨站是否装有反应堆；哨站最多一个反应堆，只记有无即可。</summary>
+    private static bool cachedHasReactor;
 
     /// <summary>哨站资源结算用的反射句柄：ResourceManager、TryGetResource、Resource.Amount。</summary>
     private static PropertyInfo? fuelResourceManagerProperty;
@@ -86,8 +87,8 @@ internal static partial class PluginCore
                 return;
             }
 
-            // 系数固定乘算，不再区分潜艇是否对接
-            ChargeOnce(steps, Plugin.Config!.FuelCompensation);
+            // 哨站最多一个反应堆，直接按固定比例结算
+            ChargeOnce(steps);
         }
         catch (Exception e)
         {
@@ -130,13 +131,17 @@ internal static partial class PluginCore
         => Submarine.MainSub is { } main && (main == outpost || main.GetConnectedSubs().Contains(outpost));
 
     /// <summary>
-    /// 结算一次：按「每个反应堆每步固定比例」扣减 DLC 的 reactorfuel 资源。
+    /// 结算一次：按「哨站唯一反应堆每步固定比例」扣减 DLC 的 reactorfuel 资源。
     /// 走资源层而非直接改物品条件，是为了让扣减随 ResourceManager 一起存档并同步给客户端。
     /// </summary>
-    private static void ChargeOnce(int steps, float multiplier)
+    private static void ChargeOnce(int steps)
     {
-        int reactors = cachedReactorItems.Count;
-        float fuelUnits = Tuning.ReactorFractionPerStep * reactors * steps * multiplier;
+        if (!cachedHasReactor)
+        {
+            return;
+        }
+
+        float fuelUnits = Tuning.ReactorFractionPerStep * steps;
 
         if (!TryDeductReactorFuel(fuelUnits))
         {
@@ -144,7 +149,7 @@ internal static partial class PluginCore
             return;
         }
 
-        Log($"Outpost fuel charged: steps={steps} reactors={reactors} units={fuelUnits:0.00}");
+        Log($"Outpost fuel charged: steps={steps} units={fuelUnits:0.00}");
     }
 
     /// <summary>从当前己方哨站的资源里扣减燃料，并同步给客户端。</summary>
@@ -196,9 +201,9 @@ internal static partial class PluginCore
 
     private static void RefreshCache()
     {
-        cachedReactorItems = new List<Item>();
         frozenBottles.Clear();
         cachedIsOwnOutpost = false;
+        cachedHasReactor = false;
         cachedOutpostSubs.Clear();
 
         if (Level.Loaded?.StartOutpost is not { } outpost)
@@ -236,7 +241,7 @@ internal static partial class PluginCore
 
             if (item.GetComponent<Reactor>() != null)
             {
-                cachedReactorItems.Add(item);
+                cachedHasReactor = true;
             }
             else if (IsEthanolGenerator(item) && item.OwnInventory?.AllItems.FirstOrDefault() is { } bottle)
             {

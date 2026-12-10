@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 
 namespace EditWorkShiftsTime;
 
@@ -22,6 +22,15 @@ internal static class WorkShiftTicker
     {
         if (!PluginCore.IsAuthority || sealedThisRound)
         {
+            return;
+        }
+
+        // 只在停靠哨站时实时派发：航路内不派发，研究点交给回合结束按 steps 补齐。
+        // 这样「离开哨站→航路→不航行直接对接原哨站」（steps=0）不会凭空多给研究点，
+        // 与原版「不推进世界步就不算班次」保持一致。
+        if (!Level.IsLoadedOutpost)
+        {
+            timer = 0f;
             return;
         }
 
@@ -118,5 +127,38 @@ internal static class WorkShiftTicker
         }
 
         return lastFloor;
+    }
+
+    /// <summary>
+    /// 回合结束时把已结算班次补齐到本回合实际推进的步数。
+    /// <para>
+    /// 派发器只在「同一回合内跨过一整班」时触发，而航道航行通常短于一整班，
+    /// 一段回合里一次都不会发；若回合结束也不补齐，这一段的班次产出就整段丢失。
+    /// 只补齐、不回退；不封盘（回合即将结束，<see cref="Reset"/> 会复位）。
+    /// </para>
+    /// </summary>
+    /// <returns>本次补齐派发的班次数。</returns>
+    internal static int SettleTo(int targetSteps)
+    {
+        if (!PluginCore.IsAuthority || targetSteps <= 0)
+        {
+            return 0;
+        }
+
+        int target = Math.Clamp(targetSteps, 0, (int)PluginCore.Tuning.MaxWorldSteps);
+        if (lastFloor < 0)
+        {
+            lastFloor = 0;
+        }
+
+        int fired = 0;
+        while (lastFloor < target)
+        {
+            lastFloor++;
+            fired++;
+            ShiftCompleted?.Invoke(lastFloor);
+        }
+
+        return fired;
     }
 }

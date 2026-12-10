@@ -46,6 +46,17 @@ internal static class OutpostResourceLabelPatch
 
     private static PropertyInfo? isActiveProperty;
 
+    /// <summary><c>PersistentOutpostData.ResourceManager</c>，用于判断产出是否触达上限。</summary>
+    private static PropertyInfo? resourceManagerProperty;
+
+    /// <summary><c>Resource.Identifier</c>（等价于 Prefab.Identifier）。</summary>
+    private static PropertyInfo? resourceIdentifierProperty;
+
+    /// <summary><c>ProducedResource.IsBelowMaxItemCount</c>；1.29.3 新增，缺失时为 null。</summary>
+    private static MethodInfo? isBelowMaxItemCountMethod;
+
+    private static Type? producedResourceType;
+
     private static bool resolved;
 
     internal static void Install()
@@ -70,6 +81,7 @@ internal static class OutpostResourceLabelPatch
                 return;
             }
 
+            ResolveCappedSupport(target);
             PluginCore.Patch(target, nameof(Postfix), postfix: true);
             patched = true;
 
@@ -145,18 +157,27 @@ internal static class OutpostResourceLabelPatch
 
             int shifts = WorkShiftTicker.SettledShifts;
             float rate = GetRate(__instance, __0);
+            bool capped = IsProductionCapped(__0);
+            string capNote = WorkShiftText.Get("workshift.ui.productioncapped");
 
-            // 一班都没过，或者本来就没有净变化，保持原版显示
+            // 一班都没过，或者本来就没有净变化：保持原版显示，仅在触达上限时补一行提示
             if (shifts <= 0 || MathUtils.NearlyEqual(rate, 0f))
             {
+                if (capped)
+                {
+                    __result = RichString.Rich($"{amountText}\n{capNote}");
+                }
+
                 return;
             }
 
-            __result = RichString.Rich(TextManager.GetWithVariables(
+            string cumulative = TextManager.GetWithVariables(
                 "workshift.ui.cumulative",
                 ("[value]", amountText),
                 ("[generation]", WithSign(rate * shifts)),
-                ("[shifts]", string.Format(ShiftCountFormat, shifts))));
+                ("[shifts]", string.Format(ShiftCountFormat, shifts))).Value;
+
+            __result = RichString.Rich(capped ? $"{cumulative}\n{capNote}" : cumulative);
         }
         catch
         {
@@ -315,9 +336,87 @@ internal static class OutpostResourceLabelPatch
         Type? producedType = producedResourcesField is { FieldType.IsGenericType: true }
             ? producedResourcesField.FieldType.GetGenericArguments().FirstOrDefault()
             : null;
+        producedResourceType = producedType;
         producedIdentifierProperty = producedType?.GetProperty("Identifier", BindingFlags.Public | BindingFlags.Instance);
         producedAmountProperty = producedType?.GetProperty("Amount", BindingFlags.Public | BindingFlags.Instance);
 
         return generationMethod is not null && formatAmountMethod is not null;
+    }
+
+    /// <summary>
+    /// 解析「产出已达上限」判定所需的成员。1.29.3 之前不存在这些成员，缺失时相关判定直接返回 false，
+    /// 界面退回原版行为。
+    /// </summary>
+    private static void ResolveCappedSupport(MethodInfo target)
+    {
+        try
+        {
+            Type? resourceType = target.GetParameters().FirstOrDefault()?.ParameterType;
+            resourceIdentifierProperty = resourceType?.GetProperty(
+                "Identifier", BindingFlags.Public | BindingFlags.Instance);
+            resourceManagerProperty = outpostDataType?.GetProperty(
+                "ResourceManager", BindingFlags.Public | BindingFlags.Instance);
+            isBelowMaxItemCountMethod = producedResourceType?.GetMethod(
+                "IsBelowMaxItemCount", BindingFlags.Public | BindingFlags.Instance);
+        }
+        catch (Exception e)
+        {
+            PluginCore.LogError("Failed to resolve production cap support: " + e.Message);
+        }
+    }
+
+    /// <summary>
+    /// 该资源的产出是否已经触达 <c>MaxItemCount</c> 上限。
+    /// 新版 <c>GetResourceGenerationForResource</c> 会把已达上限的产出一并过滤掉，
+    /// 于是净速率变 0 —— 与「本来就没有产出」无法区分，这里单独判定以便界面给出提示。
+    /// </summary>
+    private static bool IsProductionCapped(object resource)
+    {
+        if (resourceIdentifierProperty is null
+            || resourceManagerProperty is null
+            || isBelowMaxItemCountMethod is null
+            || getOutpostDataMethod is null
+            || resourceGeneratorsField is null
+            || producedResourcesField is null
+            || producedIdentifierProperty is null)
+        {
+            return false;
+        }
+
+        if (resourceIdentifierProperty.GetValue(resource) is not Identifier identifier
+            || GetLocation(resource) is not { } location
+            || getOutpostDataMethod.Invoke(null, new object[] { location }) is not { } data
+            || resourceManagerProperty.GetValue(data) is not { } manager
+            || resourceGeneratorsField.GetValue(data) is not IEnumerable generators)
+        {
+            return false;
+        }
+
+        object?[] args = { manager, false };
+
+        foreach (object? generator in generators)
+        {
+            if (producedResourcesField.GetValue(generator) is not IEnumerable produced)
+            {
+                continue;
+            }
+
+            foreach (object? item in produced)
+            {
+                if (item is null
+                    || producedIdentifierProperty.GetValue(item) is not Identifier id
+                    || id != identifier)
+                {
+                    continue;
+                }
+
+                if (isBelowMaxItemCountMethod.Invoke(item, args) is false)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

@@ -1,4 +1,4 @@
-# 编辑工作班次时长（C#） / Edit Work Shift Duration (C#)
+﻿# 编辑工作班次时长（C#） / Edit Work Shift Duration (C#)
 
 由 AI 辅助开发，个人负责编辑、审阅与调试，介意请勿使用。
 
@@ -12,8 +12,16 @@
 
 ## 功能
 
-- 可以设置 1 个工作班次的时间长度（10~60 mins），并同步给服务器的所有人。
+- 可设置 1 个工作班次的时间长度：常规 10~60 分钟，启用作弊时最短 1 分钟；时长会同步给服务器内所有玩家。
+- 班次剩余时间显示在战役地图、原版世界步计数器与哨站管理界面。
+- 哨站管理界面提供「下一工作班次」按钮：按原版规则推进整班（不足一班的零头舍去、最少一班）并重新加载关卡。
+- 可选设置，均可在设置页修改并在同一页应用：
+  - 哨站燃料按班次结算：回合内冻结己方哨站反应堆与乙醇发电机的连续消耗，反应堆燃料在回合结束时按班次一次性扣减。
+  - 船员生成在潜艇内。
+  - 研究进度按班次结算，替代原版按世界步结算。
+  - 哨站管理快捷键：拥有哨站后，按绑定的按键（默认 F9）打开或关闭哨站管理界面；按键在设置页改绑，点“应用”后生效。
 - 如果发现玩家之间工作时长不一致，可以手动同步，请输入指令：`syncworkshifts`
+- 作弊指令（需先 `enablecheats`）：`ownthisoutpost` 接管当前停靠的哨站；`finishoutpostresearchnow` 立即完成当前研究。
 
 **Mod 当前正在进行测试，如果有任何问题请告诉我。**
 
@@ -33,7 +41,15 @@ The code and content have been reorganized around the official plugin system (`I
 
 ### Features
 
-- You can set the duration of a work shift (10~60 mins) and sync it to everyone on the server.
-- If you find that work durations are inconsistent among players, you can manually sync. Please enter the command: `syncworkshifts`
+- Set the duration of a work shift: 10~60 minutes normally, down to 1 minute with cheats enabled; the duration is synced to everyone on the server.
+- The remaining shift time is shown on the campaign map, in the vanilla world step counter and in the outpost management UI.
+- The outpost management UI has a "Next work shift" button: it advances whole shifts following vanilla rules (leftover time is discarded, at least one shift) and reloads the level.
+- Optional settings, editable on the mod settings page and applied from that page:
+  - Bill outpost fuel per work shift: freezes continuous fuel consumption of your outpost's reactor and ethanol generators during a round, and deducts reactor fuel once per shift when the round ends.
+  - Spawn crew inside the submarine.
+  - Settle research progress per work shift instead of per world step.
+  - Outpost management hotkey: once you own an outpost, press the bound key (default F9) to open or close the outpost management UI; rebind it on the settings page and click Apply.
+- If you find that work shift durations are inconsistent among players, you can manually sync with the command: `syncworkshifts`
+- Cheat commands (require `enablecheats` first): `ownthisoutpost` takes over the outpost you are docked at; `finishoutpostresearchnow` instantly finishes the current research.
 
 **The mod is currently undergoing testing; please let me know if you encounter any issues.**

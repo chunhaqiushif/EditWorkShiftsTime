@@ -41,14 +41,26 @@ internal static class OutpostShiftHud
                 return;
             }
 
-            bool visible = PluginCore.IsCurrentOutpostOwned();
+            // 航路内不显示倒计时：班次在航路里不实时结算，显示出来只会让玩家困惑
+            if (!Level.IsLoadedOutpost)
+            {
+                textBlock.Visible = false;
+                cache = null;   // 重新进站时强制刷新一次文本
+                return;
+            }
+
+            // 班次计时在自家哨站与别家哨站都有效，因此不按哨站归属隐藏
+            string text = FormatStatus(out Color color);
+            bool visible = !string.IsNullOrEmpty(text);
+
             textBlock.Visible = visible;
             if (!visible)
             {
                 return;
             }
 
-            string text = FormatStatus();
+            textBlock.TextColor = color;
+
             if (text == cache)
             {
                 return;
@@ -84,7 +96,8 @@ internal static class OutpostShiftHud
         cache = null;
     }
 
-    private static string FormatStatus()
+    /// <summary>组装状态行文本，并按剩余时间给出颜色。空文本表示当前不显示。</summary>
+    private static string FormatStatus(out Color color)
     {
         int elapsed;
         int remaining;
@@ -103,6 +116,7 @@ internal static class OutpostShiftHud
         }
         else
         {
+            color = Color.White;
             return string.Empty;
         }
 
@@ -111,10 +125,25 @@ internal static class OutpostShiftHud
         // 已达到单回合上限：只显示班次计数，不再显示计时
         if (elapsed >= CampaignMode.MaxWorldStepsPerRound)
         {
+            color = GUIStyle.TextColorDim.Value;
             return $"[{elapsed}/{CampaignMode.MaxWorldStepsPerRound}]";
         }
 
         remaining = Math.Max(0, remaining);
+        color = GetCountdownColor(remaining);
         return $"[{elapsed}/{CampaignMode.MaxWorldStepsPerRound}]{remaining / 60:00}:{remaining % 60:00}";
+    }
+
+    /// <summary>剩余时间配色：超过 1 分钟灰、1 分钟及以内黄、不足 30 秒红。</summary>
+    private static Color GetCountdownColor(int remainingSeconds)
+    {
+        if (remainingSeconds < PluginCore.Tuning.CountdownColors.RedBelow)
+        {
+            return Color.Red;
+        }
+
+        return remainingSeconds <= PluginCore.Tuning.CountdownColors.YellowAtOrBelow
+            ? Color.Yellow
+            : GUIStyle.TextColorDim.Value;
     }
 }

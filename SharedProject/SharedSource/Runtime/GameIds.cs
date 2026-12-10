@@ -10,7 +10,6 @@ internal static partial class PluginCore
     {
         internal static readonly Identifier Length = "workshift.lengthminutes".ToIdentifier();
         internal static readonly Identifier FuelBilling = "workshift.fuelbilling".ToIdentifier();
-        internal static readonly Identifier Compensation = "workshift.fuelcompensation".ToIdentifier();
         internal static readonly Identifier CrewInSub = "workshift.crewinsub".ToIdentifier();
         internal static readonly Identifier ResearchPerShift = "workshift.researchpershift".ToIdentifier();
     }
@@ -44,7 +43,6 @@ internal static partial class PluginCore
         internal const string Sync = "syncworkshifts";
         internal const string OwnOutpost = "ownthisoutpost";
         internal const string UnlockResearch = "finishoutpostresearchnow";
-        internal const string LinkWaypoint = "fixoutpostwaypoint";
     }
 
     /// <summary>网络与 Harmony 实例名。</summary>

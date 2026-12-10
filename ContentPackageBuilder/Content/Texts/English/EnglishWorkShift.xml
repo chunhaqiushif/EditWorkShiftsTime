@@ -2,12 +2,12 @@
 <infotexts language="English" nowhitespace="false" translatedname="English">
 
   <workshift.lengthminutes>Work shift length (minutes)</workshift.lengthminutes>
-  <workshift.lengthminutes.tooltip>How long one work shift lasts in real time (vanilla: 10 minutes). Longer shifts slow down world progression, mission deadlines and store refreshes. Only the host can change this in a server.</workshift.lengthminutes.tooltip>
+  <workshift.lengthminutes.tooltip>How long one work shift lasts; the default is 10 minutes. Only the host can change this in a server.</workshift.lengthminutes.tooltip>
 
   <workshift.hud.remaining>WORK SHIFT [remaining]</workshift.hud.remaining>
 
   <workshift.outpost.nextshift>Next work shift</workshift.outpost.nextshift>
-  <workshift.outpost.nextshift.tooltip>End the round and advance whole work shifts only (the leftover part of a shift is discarded, at least one shift), then reload the current outpost.</workshift.outpost.nextshift.tooltip>
+  <workshift.outpost.nextshift.tooltip>Ends the current round and advances to the next work shift, reloading the current outpost.</workshift.outpost.nextshift.tooltip>
   <workshift.outpost.nextshift.confirm>Advance to the next work shift and reload the level?\nNote: if the outpost is being invaded or attacked, advancing may put it in immediate danger!</workshift.outpost.nextshift.confirm>
 
   <workshift.log.duration>Work shift duration: [minutes] minute(s)</workshift.log.duration>
@@ -22,67 +22,37 @@
   <workshift.cmd.advanced>[client] advanced one work shift.</workshift.cmd.advanced>
   <workshift.cmd.nopermission>[client] lacks outpost management permission; advance request refused.</workshift.cmd.nopermission>
 
-  <workshift.cmd.ownnocheats>Cheats must be enabled with "enablecheats" before taking over an outpost.</workshift.cmd.ownnocheats>
+  <workshift.cmd.ownnocheats>Cheats must be enabled (enablecheats) before using this command.</workshift.cmd.ownnocheats>
   <workshift.cmd.owndone>Took over the outpost you are docked at.</workshift.cmd.owndone>
   <workshift.cmd.ownfailed>Failed to take over the outpost: not docked at one, or the Home &amp; Harbor DLC is unavailable.</workshift.cmd.ownfailed>
   <workshift.cmd.ownrequested>Requested the outpost takeover from the server.</workshift.cmd.ownrequested>
-  <workshift.cmd.ownrefused>Refused [client]'s outpost takeover request: cheats and outpost management permission required.</workshift.cmd.ownrefused>
   <workshift.cmd.ownnopermission>You don't have the appropriate permissions to manage the outpost.</workshift.cmd.ownnopermission>
   <workshift.cmd.ownnotdocked>You are not docked at any outpost.</workshift.cmd.ownnotdocked>
+  <workshift.cmd.ownnotclaimable>Cannot take over: this is an automatically generated fallback outpost and its ownership cannot be changed.</workshift.cmd.ownnotclaimable>
 
   <workshift.cmd.researchdone>Instantly finished the current research.</workshift.cmd.researchdone>
   <workshift.cmd.researchnone>No research is currently in progress.</workshift.cmd.researchnone>
-  <workshift.cmd.researchfailed>Failed to finish the research: you don't own an outpost, or the Home &amp; Harbor DLC is unavailable.</workshift.cmd.researchfailed>
+  <workshift.cmd.researchnoprereq>Cannot finish the research: its prerequisites are no longer met. Please choose a different research.</workshift.cmd.researchnoprereq>
+  <workshift.cmd.researchfailed>Failed to finish the research: not in a campaign, or the research system is unavailable (Home &amp; Harbor DLC required).</workshift.cmd.researchfailed>
   <workshift.cmd.researchrequested>Requested the server to finish the current research.</workshift.cmd.researchrequested>
 
-  <workshift.cmd.waypoint.usage>Usage: fixoutpostwaypoint &lt;ID...&gt; [disconnect] [retype]</workshift.cmd.waypoint.usage>
-  <workshift.cmd.waypoint.requested>Requested the server to link these two waypoints.</workshift.cmd.waypoint.requested>
-  <workshift.cmd.waypoint.notoutpost>Not docked at an outpost; cannot link waypoints.</workshift.cmd.waypoint.notoutpost>
-  <workshift.cmd.waypoint.notfound>No waypoint with the ID [id].</workshift.cmd.waypoint.notfound>
-  <workshift.cmd.waypoint.samepoint>Both arguments point to the same waypoint.</workshift.cmd.waypoint.samepoint>
-  <workshift.cmd.waypoint.notinoutpost>The given waypoint does not belong to the current outpost.</workshift.cmd.waypoint.notinoutpost>
-  <workshift.cmd.waypoint.alreadylinked>A [a] ([posa]) and B [b] ([posb]) were already linked (no new link added; contexts re-evaluated).</workshift.cmd.waypoint.alreadylinked>
-  <workshift.cmd.waypoint.blocked>A [a] ([posa]) and B [b] ([posb]) are blocked by a structure; not linked.</workshift.cmd.waypoint.blocked>
-  <workshift.cmd.waypoint.linked>Linked A [a] ([posa]) and B [b] ([posb]).</workshift.cmd.waypoint.linked>
-  <workshift.cmd.waypoint.context.door>[label] waypoint [id] ([pos]) evaluated as a door (gap [gap]).</workshift.cmd.waypoint.context.door>
-  <workshift.cmd.waypoint.context.gap>[label] waypoint [id] ([pos]) evaluated as an open passage (gap [gap]).</workshift.cmd.waypoint.context.gap>
-  <workshift.cmd.waypoint.context.ladder>[label] waypoint [id] ([pos]) evaluated as a ladder.</workshift.cmd.waypoint.context.ladder>
-  <workshift.cmd.waypoint.context.stairs>[label] waypoint [id] ([pos]) evaluated as stairs.</workshift.cmd.waypoint.context.stairs>
-  <workshift.cmd.waypoint.context.ground>[label] waypoint [id] ([pos]) evaluated as plain ground.</workshift.cmd.waypoint.context.ground>
-  <workshift.cmd.waypoint.door.disabled>[label] waypoint [id]: the gap is currently disabled (left unchanged).</workshift.cmd.waypoint.door.disabled>
-  <workshift.cmd.waypoint.result.done>Waypoints linked.</workshift.cmd.waypoint.result.done>
-  <workshift.cmd.waypoint.result.notfound>Waypoint not found.</workshift.cmd.waypoint.result.notfound>
-  <workshift.cmd.waypoint.result.notinoutpost>The waypoint does not belong to the current outpost.</workshift.cmd.waypoint.result.notinoutpost>
-  <workshift.cmd.waypoint.result.samepoint>Both arguments point to the same waypoint.</workshift.cmd.waypoint.result.samepoint>
-  <workshift.cmd.waypoint.result.blocked>Blocked by a structure; not linked.</workshift.cmd.waypoint.result.blocked>
-  <workshift.cmd.waypoint.result.alreadylinked>The waypoints are already linked.</workshift.cmd.waypoint.result.alreadylinked>
-  <workshift.cmd.waypoint.result.failed>Linking failed.</workshift.cmd.waypoint.result.failed>
-
-  <workshift.cmd.waypoint.notlinked>A [a] ([posa]) and B [b] ([posb]) were not linked.</workshift.cmd.waypoint.notlinked>
-  <workshift.cmd.waypoint.disconnected>Disconnected A [a] ([posa]) from B [b] ([posb]).</workshift.cmd.waypoint.disconnected>
-  <workshift.cmd.waypoint.result.notlinked>The waypoints were not linked.</workshift.cmd.waypoint.result.notlinked>
-  <workshift.cmd.waypoint.result.disconnected>Disconnected.</workshift.cmd.waypoint.result.disconnected>
-  <workshift.cmd.waypoint.retyped>Re-evaluated the type of [count] waypoint(s) (links unchanged).</workshift.cmd.waypoint.retyped>
-  <workshift.cmd.waypoint.result.retyped>Waypoint type re-evaluated.</workshift.cmd.waypoint.result.retyped>
-  <workshift.cmd.waypoint.twoonly>Linking or disconnecting needs exactly two waypoint IDs.</workshift.cmd.waypoint.twoonly>
-  <workshift.fuelbilling>Bill outpost fuel per work shift</workshift.fuelbilling>
-  <workshift.fuelbilling.tooltip>When enabled, reactors and ethanol generators in your own outpost stop consuming fuel while a round is in progress; the cost is settled once when the round ends, per work shift elapsed, and always multiplied by the compensation factor below.</workshift.fuelbilling.tooltip>
-  <workshift.fuelcompensation>Outpost consumption compensation</workshift.fuelcompensation>
-  <workshift.fuelcompensation.tooltip>Always applied to the outpost's per-shift fuel consumption: 1.00 means no compensation, 1.05 adds 5% on top of the base consumption. Range 1.00-2.00, step 0.05.</workshift.fuelcompensation.tooltip>
+  <workshift.fuelbilling>Freeze outpost fuel</workshift.fuelbilling>
+  <workshift.fuelbilling.tooltip>When enabled, the reactor and ethanol generators in your own outpost stop consuming fuel during the round; the cost is settled at the end of the round instead, per work shift elapsed.</workshift.fuelbilling.tooltip>
   <workshift.settings.title>Work Shift Settings</workshift.settings.title>
   <workshift.settings.readonly>You don't have permission to change these settings; they are read-only.</workshift.settings.readonly>
-  <workshift.settings.title.fuel>Outpost Fuel Settings</workshift.settings.title.fuel>
-  <workshift.settings.blank></workshift.settings.blank>
-  <workshift.settings.apply.tooltip>Writes the changes on this page to the settings; they take effect immediately after applying.</workshift.settings.apply.tooltip>
   <workshift.settings.title.crew>Crew Spawning</workshift.settings.title.crew>
   <workshift.crewinsub>Spawn crew inside the submarine</workshift.crewinsub>
   <workshift.crewinsub.tooltip>When enabled, players and NPC crew spawn inside the submarine instead of the outpost at the start of a round. Mission-forced spawn settings take priority.</workshift.crewinsub.tooltip>
-  <workshift.settings.title.research>Research Settlement</workshift.settings.title.research>
   <workshift.researchpershift>Settle research progress per work shift</workshift.researchpershift>
-  <workshift.researchpershift.tooltip>When enabled, research points for your own outposts are settled at the end of each work shift instead of per world step.</workshift.researchpershift.tooltip>
+  <workshift.researchpershift.tooltip>While at an outpost, research points are settled immediately at the end of each work shift.</workshift.researchpershift.tooltip>
   <workshift.settings.locked.round>This setting can only be changed before a round starts.</workshift.settings.locked.round>
   <workshift.settings.locked.round.prompt>The round is already running, so fuel and research settings can only be changed before it starts.\nThe change was rejected and the option has been restored.</workshift.settings.locked.round.prompt>
 
+  <workshift.settings.title.hotkey>Hotkey</workshift.settings.title.hotkey>
+  <workshift.outposthotkey.description>While you own an outpost, press this key to open or close the outpost management UI;\nclick the button below and press a key to rebind (Esc to cancel), then click Apply for the new key to take effect.</workshift.outposthotkey.description>
+  <workshift.outposthotkey.awaiting>Press a key... (Esc to cancel)</workshift.outposthotkey.awaiting>
+
   <workshift.ui.cumulative>[value]\n([generation]|[shifts])</workshift.ui.cumulative>
   <workshift.ui.researchtotal>([generation]/‖icon:timestep‖)</workshift.ui.researchtotal>
+  <workshift.ui.productioncapped>‖color:gui.red‖production capped‖end‖</workshift.ui.productioncapped>
 </infotexts>

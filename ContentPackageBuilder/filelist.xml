@@ -3,4 +3,5 @@
   <Text file="%ModDir%/Content/Texts/English/EnglishWorkShift.xml" />
   <Text file="%ModDir%/Content/Texts/SimplifiedChinese/SimplifiedChineseWorkShift.xml" />
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
+  <Dependency names="Home &amp; Harbor Expansion" SteamAppIds="3714450" />
 </contentpackage>

@@ -7,7 +7,7 @@ using System.Reflection;
 namespace EditWorkShiftsTime;
 
 /// <summary>
-/// 工作班次设置组：时长、燃料结算、补偿倍率、船员生成、研究结算。
+/// 工作班次设置组：时长、燃料结算、船员生成、研究结算。
 /// 原版 <see cref="CampaignMode"/> 以 10 分钟为一班次（常量 WorldStepLengthMinutes），此处改为可配置。
 /// </summary>
 internal sealed class WorkShiftSettings
@@ -22,8 +22,6 @@ internal sealed class WorkShiftSettings
     private WorkShiftIntSetting? lengthSetting;
 
     private WorkShiftBoolSetting? billingSetting;
-
-    private WorkShiftFloatSetting? compensationSetting;
 
     private WorkShiftBoolSetting? crewInSubSetting;
 
@@ -68,21 +66,11 @@ internal sealed class WorkShiftSettings
     /// <summary>研究进度是否按工作班次结算。</summary>
     internal bool ResearchBilledPerShift => researchPerShiftSetting?.Value ?? false;
 
-    /// <summary>潜艇消耗补偿倍率（仅对接期间生效）。</summary>
-    internal float FuelCompensation => Math.Clamp(
-        compensationSetting?.Value ?? PluginCore.Tuning.Compensation.Default,
-        PluginCore.Tuning.Compensation.Min,
-        PluginCore.Tuning.Compensation.Max);
-
     /// <summary>停靠燃料开关的待应用值。</summary>
     internal bool BillingPending => billingSetting?.PendingValue ?? false;
 
     /// <summary>研究按班次结算开关的待应用值。</summary>
     internal bool ResearchPending => researchPerShiftSetting?.PendingValue ?? false;
-
-    /// <summary>补偿倍率的待应用值。</summary>
-    internal float CompensationPending
-        => compensationSetting?.PendingValue ?? PluginCore.Tuning.Compensation.Default;
 
     /// <summary>是否处于巡回（回合）进行中；为真时研究、燃料开关不允许修改。</summary>
     internal static bool IsRoundRunning => GameMain.GameSession is { IsRunning: true };
@@ -98,27 +86,23 @@ internal sealed class WorkShiftSettings
     {
         if (lengthSetting?.Identifier == id) { return lengthSetting; }
         if (billingSetting?.Identifier == id) { return billingSetting; }
-        if (compensationSetting?.Identifier == id) { return compensationSetting; }
         if (crewInSubSetting?.Identifier == id) { return crewInSubSetting; }
         if (researchPerShiftSetting?.Identifier == id) { return researchPerShiftSetting; }
         return null;
     }
 
-    /// <summary>按请求写入三个「巡回中锁定」的设置（服务端调用，倍率按范围夹紧）。</summary>
-    internal void ApplyLockedSettings(bool fuelBilling, bool researchPerShift, float compensation)
+    /// <summary>按请求写入两个「巡回中锁定」的设置（服务端调用）。</summary>
+    internal void ApplyLockedSettings(bool fuelBilling, bool researchPerShift)
     {
         billingSetting?.Set(fuelBilling);
         researchPerShiftSetting?.Set(researchPerShift);
-        compensationSetting?.Set(Math.Clamp(
-            compensation, PluginCore.Tuning.Compensation.Min, PluginCore.Tuning.Compensation.Max));
     }
 
-    /// <summary>把三个被锁定设置上的待应用值退回已生效值（客户端收到拒绝后调用）。</summary>
+    /// <summary>把两个被锁定设置上的待应用值退回已生效值（客户端收到拒绝后调用）。</summary>
     internal void RevertLockedSettings()
     {
         billingSetting?.Revert();
         researchPerShiftSetting?.Revert();
-        compensationSetting?.Revert();
     }
 
     internal void Register()
@@ -142,11 +126,6 @@ internal sealed class WorkShiftSettings
             PluginCore.SettingIds.CrewInSub, false, "workshift.crewinsub");
         researchPerShiftSetting = AddBoolSetting(
             PluginCore.SettingIds.ResearchPerShift, false, "workshift.researchpershift", lockDuringRound: true);
-        compensationSetting = AddFloatSetting(
-            PluginCore.SettingIds.Compensation,
-            PluginCore.Tuning.Compensation.Default,
-            "workshift.fuelcompensation",
-            lockDuringRound: true);
 
         service.Load();
         EnforceMinMinutes();
@@ -304,26 +283,7 @@ internal sealed class WorkShiftSettings
         return setting;
     }
 
-    /// <summary>浮点设置：倍率限制在 1.0–2.0，步进 0.1；lockDuringRound 为真时仅巡回开始前可改。</summary>
-    private WorkShiftFloatSetting AddFloatSetting(
-        Identifier id, float defaultValue, string textKey, bool lockDuringRound = false)
-    {
-        WorkShiftFloatSetting setting = new(
-            id, defaultValue, TextManager.Get(textKey), OnCompensationChanged, lockDuringRound)
-        {
-            ShowInUI = false,
-            ToolTip = TextManager.Get(textKey + ".tooltip"),
-            Range = new Vector2(PluginCore.Tuning.Compensation.Min, PluginCore.Tuning.Compensation.Max),
-            StepValue = PluginCore.Tuning.Compensation.Step,
-            LabelFunc = value => value.ToString("0.00"),
-            SyncMode = SettingSyncMode.ServerAuthority,
-            IsAllowedToSet = (setting, client) => IsAllowedToChange(client) && (!lockDuringRound || !IsRoundRunning),
-        };
-
-        service!.RegisterSetting(setting);
-        return setting;
-    }
-
+    /// <summary>整数设置：取值限制在 [min, max]，值变动后校正下限并落盘。</summary>
     private WorkShiftIntSetting AddIntSetting(Identifier id, int defaultValue, string textKey, int min, int max)
     {
         WorkShiftIntSetting setting = new(
@@ -346,24 +306,24 @@ internal sealed class WorkShiftSettings
         return setting;
     }
 
-    /// <summary>时长变动后：先按作弊状态校正下限，再打印并写入磁盘。</summary>
+    /// <summary>
+    /// 时长变动后：先按作弊状态校正下限，再打印并写入磁盘。
+    /// <para>
+    /// 这里**不能**调 <see cref="ResetRoundState"/>：它会把换算基准归零并清掉 <c>started</c>，
+    /// 下一次 <see cref="Rebase"/> 会走「本回合首次定锚」分支，把新时长套到整个回合已过的时间上，
+    /// 班次计数会凭空跳（例：10 分钟改 1 分钟、回合已过 2 分钟 → 直接变成 2 班）。
+    /// 改时长应交给 <see cref="Rebase"/> 的换档分支，它会保留当前班次的剩余时间。
+    /// </para>
+    /// </summary>
     private void OnLengthChanged()
     {
         EnforceMinMinutes();
         LogLength();
         SaveIfAuthority();
-        ResetRoundState();
     }
 
-    /// <summary>停靠燃料开关变动后写入磁盘，并重置结算锚点。</summary>
-    private void OnBillingChanged()
-    {
-        ResetRoundState();
-        SaveIfAuthority();
-    }
-
-    /// <summary>补偿倍率变动后写入磁盘。</summary>
-    private void OnCompensationChanged() => SaveIfAuthority();
+    /// <summary>布尔设置变动后写入磁盘；该开关与班次计时无关，不动换算基准。</summary>
+    private void OnBillingChanged() => SaveIfAuthority();
 
     /// <summary>基准时刻之后按当前时长线性推进的班次数。</summary>
     private float ComputeSteps(float roundDuration)

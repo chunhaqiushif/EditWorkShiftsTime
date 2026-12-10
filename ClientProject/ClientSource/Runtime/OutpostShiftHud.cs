@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework;
 
@@ -16,6 +16,25 @@ internal static class OutpostShiftHud
     internal static void Install(ISimpleHookService hooks)
     {
         hooks.RegisterHook<PluginOnPreUpdateDelegate>(OnPreUpdate);
+    }
+
+    /// <summary>卸载时注销回调。</summary>
+    internal static void Uninstall(ISimpleHookService hooks)
+    {
+        hooks.DeregisterHook<PluginOnPreUpdateDelegate>(OnPreUpdate);
+    }
+
+    /// <summary>卸载时移除挂在原版按钮下方的文本行。</summary>
+    internal static void Remove()
+    {
+        if (textBlock is { } block && block.Parent is { } parent)
+        {
+            parent.RemoveChild(block);
+        }
+
+        textBlock = null;
+        anchoredButton = null;
+        cache = null;
     }
 
     /// <summary>跟随 HUD 按钮的创建与销毁，并刷新状态行文本。</summary>

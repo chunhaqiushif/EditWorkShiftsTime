@@ -28,6 +28,31 @@ internal static class OutpostShiftButton
         hooks.RegisterHook<PluginOnPreUpdateDelegate>(OnPreUpdate);
     }
 
+    /// <summary>卸载时注销回调。</summary>
+    internal static void Uninstall(ISimpleHookService hooks)
+    {
+        hooks.DeregisterHook<PluginOnPreUpdateDelegate>(OnPreUpdate);
+    }
+
+    /// <summary>卸载时移除注入按钮并断开回调。</summary>
+    internal static void RemoveInjected()
+    {
+        if (injected is not { } button)
+        {
+            return;
+        }
+
+        button.OnClicked = null;
+
+        if (button.Parent is { } parent)
+        {
+            parent.RemoveChild(button);
+        }
+
+        injected = null;
+        tooltipShowsNoPermission = false;
+    }
+
     /// <summary>每帧同步按钮的宿主与可见性；界面重建后重新插入。</summary>
     private static void OnPreUpdate(float deltaTime)
     {

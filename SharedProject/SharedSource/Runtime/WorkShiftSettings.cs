@@ -27,6 +27,8 @@ internal sealed class WorkShiftSettings
 
     private WorkShiftBoolSetting? researchPerShiftSetting;
 
+    private WorkShiftBoolSetting? strictOutpostCrewSetting;
+
     /// <summary>下限校正的重入保护（Set 会回调 OnLengthChanged）。</summary>
     private bool enforcingMin;
 
@@ -66,6 +68,9 @@ internal sealed class WorkShiftSettings
     /// <summary>研究进度是否按工作班次结算。</summary>
     internal bool ResearchBilledPerShift => researchPerShiftSetting?.Value ?? false;
 
+    /// <summary>哨站成员是否严格生成在哨站。</summary>
+    internal bool StrictOutpostCrew => strictOutpostCrewSetting?.Value ?? false;
+
     /// <summary>停靠燃料开关的待应用值。</summary>
     internal bool BillingPending => billingSetting?.PendingValue ?? false;
 
@@ -88,6 +93,7 @@ internal sealed class WorkShiftSettings
         if (billingSetting?.Identifier == id) { return billingSetting; }
         if (crewInSubSetting?.Identifier == id) { return crewInSubSetting; }
         if (researchPerShiftSetting?.Identifier == id) { return researchPerShiftSetting; }
+        if (strictOutpostCrewSetting?.Identifier == id) { return strictOutpostCrewSetting; }
         return null;
     }
 
@@ -126,8 +132,15 @@ internal sealed class WorkShiftSettings
             PluginCore.SettingIds.CrewInSub, false, "workshift.crewinsub");
         researchPerShiftSetting = AddBoolSetting(
             PluginCore.SettingIds.ResearchPerShift, false, "workshift.researchpershift", lockDuringRound: true);
+        strictOutpostCrewSetting = AddBoolSetting(
+            PluginCore.SettingIds.StrictOutpostCrew, false, "workshift.strictoutpostcrew");
 
-        service.Load();
+    }
+
+    /// <summary>注册完成后统一加载一次，保证各端新增的设置项都能读到文件值。</summary>
+    internal void Load()
+    {
+        service?.Load();
         EnforceMinMinutes();
     }
 
@@ -271,10 +284,10 @@ internal sealed class WorkShiftSettings
         Identifier id, bool defaultValue, string textKey, bool lockDuringRound = false)
     {
         WorkShiftBoolSetting setting = new(
-            id, defaultValue, TextManager.Get(textKey), OnBillingChanged, lockDuringRound)
+            id, defaultValue, textKey, OnBillingChanged, lockDuringRound)
         {
             ShowInUI = false,
-            ToolTip = TextManager.Get(textKey + ".tooltip"),
+            ToolTip = textKey + ".tooltip",
             SyncMode = SettingSyncMode.ServerAuthority,
             IsAllowedToSet = (setting, client) => IsAllowedToChange(client) && (!lockDuringRound || !IsRoundRunning),
         };
@@ -287,10 +300,10 @@ internal sealed class WorkShiftSettings
     private WorkShiftIntSetting AddIntSetting(Identifier id, int defaultValue, string textKey, int min, int max)
     {
         WorkShiftIntSetting setting = new(
-            id, defaultValue, TextManager.Get(textKey), OnLengthChanged)
+            id, defaultValue, textKey, OnLengthChanged)
         {
             ShowInUI = false,
-            ToolTip = TextManager.Get(textKey + ".tooltip"),
+            ToolTip = textKey + ".tooltip",
             Range = new Point(min, max),
             StepValue = 1,
             SyncMode = SettingSyncMode.ServerAuthority,

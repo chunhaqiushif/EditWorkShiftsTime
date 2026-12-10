@@ -35,6 +35,12 @@ internal static partial class PluginCore
             WorkShiftNetHeader.SettingChange, OnSettingChangeRequest);
     }
 
+    static partial void DeregisterNetworkHandlers(ISimpleHookService hooks)
+    {
+        hooks.DeregisterHook<PluginGameModeUpdateDelegate>(OnGameModeUpdate);
+        hooks.DeregisterHook<PluginRoundStartedDelegate>(OnRoundStartedHook);
+    }
+
     static partial void TickPlatform(float deltaTime) => Broadcast(force: false);
 
     static partial void OnRoundStartedPlatform()

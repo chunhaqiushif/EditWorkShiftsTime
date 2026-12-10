@@ -74,6 +74,11 @@ internal static class WorkShiftTicker
         ShiftCompleted?.Invoke(floor);
     }
 
+    /// <summary>卸载时清空订阅，避免派发器继续引用模组代码。</summary>
+    internal static void ClearSubscribers() => ShiftCompleted = null;
+
+
+
     internal static void Reset()
     {
         lastFloor = -1;

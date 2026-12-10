@@ -11,6 +11,9 @@ namespace EditWorkShiftsTime;
 /// </summary>
 internal static partial class PluginCore
 {
+    /// <summary>补丁实例的固定标识，便于卸载时按标识彻底撤销。</summary>
+    private const string HarmonyId = "EditWorkShiftsTime";
+
     private static Harmony? harmony;
 
     /// <summary>装配所有静态补丁（<c>[HarmonyPatch]</c> 标注的方法）。</summary>
@@ -132,5 +135,29 @@ internal static partial class PluginCore
         }
     }
 
-    private static Harmony Harmony => harmony ??= new Harmony("EditWorkShiftsTime");
+    private static Harmony Harmony => harmony ??= new Harmony(HarmonyId);
+
+    /// <summary>卸载时撤销全部补丁：包括提供者实例与可能单独创建的实例。</summary>
+    internal static void UnpatchAll()
+    {
+        try
+        {
+            harmony?.UnpatchSelf();
+        }
+        catch (Exception e)
+        {
+            LogError("Failed to unpatch: " + e.Message);
+        }
+
+        harmony = null;
+
+        try
+        {
+            new Harmony(HarmonyId).UnpatchSelf();
+        }
+        catch
+        {
+            // 同标识实例不存在时忽略
+        }
+    }
 }

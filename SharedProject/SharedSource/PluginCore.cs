@@ -22,6 +22,7 @@ internal static partial class PluginCore
     {
         WorkShiftTicker.Tick(deltaTime);
         TickFuelBilling(deltaTime);
+        TickOutpostCrewEnforcement(deltaTime);
         TickPlatform(deltaTime);
     }
 
@@ -36,8 +37,23 @@ internal static partial class PluginCore
         Plugin.Config?.ResetRoundState();
         Plugin.Config?.EnforceMinMinutes();
         ResetFuelBillingState();
+        ScheduleOutpostCrewEnforcement();
         OnRoundStartedPlatform();
     }
+
+    /// <summary>卸载时注销全部每帧钩子，避免回调继续访问已卸载内容包的文本。</summary>
+    internal static void DeregisterAllHooks()
+    {
+        if (Plugin.Hooks is { } hooks)
+        {
+            DeregisterNetworkHandlers(hooks);
+        }
+    }
+
+    static partial void DeregisterNetworkHandlers(ISimpleHookService hooks);
+
+    /// <summary>卸载时清空班次订阅。</summary>
+    internal static void ClearTickerSubscribers() => WorkShiftTicker.ClearSubscribers();
 
     /// <summary>当前端是否是权威端（服务端、或单机时的本机）。</summary>
     internal static bool IsAuthority => IsAuthorityPlatform();

@@ -43,6 +43,8 @@
   <workshift.settings.title.crew>Crew Spawning</workshift.settings.title.crew>
   <workshift.crewinsub>Spawn crew inside the submarine</workshift.crewinsub>
   <workshift.crewinsub.tooltip>When enabled, players and NPC crew spawn inside the submarine instead of the outpost at the start of a round. Mission-forced spawn settings take priority.</workshift.crewinsub.tooltip>
+  <workshift.strictoutpostcrew>Keep outpost dwellers inside the outpost</workshift.strictoutpostcrew>
+  <workshift.strictoutpostcrew.tooltip>When enabled, every dweller belonging to one of your outposts is moved back to an outpost spawn point and their leftover orders are cleared at the start of each round. Only applies to outposts you own; requires the Home &amp; Harbor DLC.</workshift.strictoutpostcrew.tooltip>
   <workshift.researchpershift>Settle research progress per work shift</workshift.researchpershift>
   <workshift.researchpershift.tooltip>While at an outpost, research points are settled immediately at the end of each work shift.</workshift.researchpershift.tooltip>
   <workshift.settings.locked.round>This setting can only be changed before a round starts.</workshift.settings.locked.round>

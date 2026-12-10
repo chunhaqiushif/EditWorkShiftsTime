@@ -38,6 +38,12 @@ internal static class OutpostManagementController
         hooks.RegisterHook<PluginOnPreUpdateDelegate>(OnPreUpdate);
     }
 
+    /// <summary>卸载时注销回调。</summary>
+    internal static void Uninstall(ISimpleHookService hooks)
+    {
+        hooks.DeregisterHook<PluginOnPreUpdateDelegate>(OnPreUpdate);
+    }
+
     internal static void Init(KeyOrMouse key) => boundKey = key;
 
     /// <summary>换绑按键。</summary>

@@ -20,6 +20,7 @@
   - 船员生成在潜艇内。
   - 研究进度按班次结算，替代原版按世界步结算。
   - 哨站管理快捷键：拥有哨站后，按绑定的按键（默认 F9）打开或关闭哨站管理界面；按键在设置页改绑，点“应用”后生效。
+  - 哨站成员严格生成在哨站：默认关闭；开启后每回合开始把己方哨站居民放回哨站出生点并清除残留指令。
 - 如果发现玩家之间工作时长不一致，可以手动同步，请输入指令：`syncworkshifts`
 - 作弊指令（需先 `enablecheats`）：`ownthisoutpost` 接管当前停靠的哨站；`finishoutpostresearchnow` 立即完成当前研究。
 
@@ -49,6 +50,7 @@ The code and content have been reorganized around the official plugin system (`I
   - Spawn crew inside the submarine.
   - Settle research progress per work shift instead of per world step.
   - Outpost management hotkey: once you own an outpost, press the bound key (default F9) to open or close the outpost management UI; rebind it on the settings page and click Apply.
+  - Keep outpost dwellers inside the outpost (off by default): at the start of each round, dwellers of your own outposts are moved back to outpost spawn points and their leftover orders are cleared.
 - If you find that work shift durations are inconsistent among players, you can manually sync with the command: `syncworkshifts`
 - Cheat commands (require `enablecheats` first): `ownthisoutpost` takes over the outpost you are docked at; `finishoutpostresearchnow` instantly finishes the current research.
 

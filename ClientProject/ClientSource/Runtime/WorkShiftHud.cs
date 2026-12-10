@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -15,6 +15,12 @@ internal static class WorkShiftHud
     internal static void Install(ISimpleHookService hooks)
     {
         hooks.RegisterHook<PluginCampaignMapAfterDrawDelegate>(OnMapDrawn);
+    }
+
+    /// <summary>卸载时注销回调。</summary>
+    internal static void Uninstall(ISimpleHookService hooks)
+    {
+        hooks.DeregisterHook<PluginCampaignMapAfterDrawDelegate>(OnMapDrawn);
     }
 
     private static void OnMapDrawn(

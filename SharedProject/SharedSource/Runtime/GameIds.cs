@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 
 namespace EditWorkShiftsTime;
 
@@ -12,6 +12,7 @@ internal static partial class PluginCore
         internal static readonly Identifier FuelBilling = "workshift.fuelbilling".ToIdentifier();
         internal static readonly Identifier CrewInSub = "workshift.crewinsub".ToIdentifier();
         internal static readonly Identifier ResearchPerShift = "workshift.researchpershift".ToIdentifier();
+        internal static readonly Identifier StrictOutpostCrew = "workshift.strictoutpostcrew".ToIdentifier();
     }
 
     /// <summary>游戏与 DLC 的内容标识。</summary>
@@ -31,6 +32,7 @@ internal static partial class PluginCore
     internal static class TypeNames
     {
         internal const string PersistentOutpostData = "HomeAndHarbor.PersistentOutpostData";
+        internal const string OutpostDwellerManager = "HomeAndHarbor.OutpostDwellerManager";
         internal const string ResourceGenerator = "HomeAndHarbor.ResourceGenerator";
         internal const string OutpostManagementUI = "HomeAndHarbor.OutpostManagementUI";
         internal const string OutpostResourcesUI = "HomeAndHarbor.OutpostResourcesUI";

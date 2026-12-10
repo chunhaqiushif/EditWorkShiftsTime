@@ -43,6 +43,8 @@
   <workshift.settings.title.crew>船员生成</workshift.settings.title.crew>
   <workshift.crewinsub>船员生成在潜艇内</workshift.crewinsub>
   <workshift.crewinsub.tooltip>开启后，回合开始时玩家与 NPC 船员都生成在潜艇内，而不是哨站里；任务自带的强制出生设置优先。</workshift.crewinsub.tooltip>
+  <workshift.strictoutpostcrew>哨站成员严格生成在哨站</workshift.strictoutpostcrew>
+  <workshift.strictoutpostcrew.tooltip>开启后，每个回合开始时把属于己方哨站的居民放回哨站出生点，并清除他们残留的指令。只对己方哨站生效，需要 Home &amp; Harbor DLC。</workshift.strictoutpostcrew.tooltip>
   <workshift.researchpershift>研究进度按班次结算</workshift.researchpershift>
   <workshift.researchpershift.tooltip>位于哨站时，研究点数会在1个工作班次结束时立刻结算。</workshift.researchpershift.tooltip>
   <workshift.settings.locked.round>该设置只能在回合开始前修改。</workshift.settings.locked.round>

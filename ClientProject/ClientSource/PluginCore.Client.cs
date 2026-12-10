@@ -40,6 +40,17 @@ internal static partial class PluginCore
         hooks.RegisterHook<PluginGameModeUpdateDelegate>(OnGameModeUpdate);
     }
 
+    static partial void DeregisterNetworkHandlers(ISimpleHookService hooks)
+    {
+        hooks.DeregisterHook<PluginRoundStartedDelegate>(OnRoundStartedHook);
+        hooks.DeregisterHook<PluginGameModeUpdateDelegate>(OnGameModeUpdate);
+
+        WorkShiftHud.Uninstall(hooks);
+        OutpostShiftButton.Uninstall(hooks);
+        OutpostShiftHud.Uninstall(hooks);
+        OutpostManagementController.Uninstall(hooks);
+    }
+
     static partial void TickPlatform(float deltaTime) { }
 
     static partial void OnRoundStartedPlatform() { }

@@ -91,6 +91,9 @@ internal static class PluginSettingsUI
         AddToggle(layout, config.Find(PluginCore.SettingIds.CrewInSub), "workshift.crewinsub",
             ReasonFor(lockDuringRound: false));
 
+        AddToggle(layout, config.Find(PluginCore.SettingIds.StrictOutpostCrew), "workshift.strictoutpostcrew",
+            ReasonFor(lockDuringRound: false));
+
         // —— 快捷键 ——
         new GUITextBlock(
             new RectTransform(new Vector2(1f, PluginCore.Tuning.SettingsLayout.TitleHeight), layout.RectTransform),
@@ -163,6 +166,20 @@ internal static class PluginSettingsUI
     {
         capturing = false;
         RefreshKeyButton();
+    }
+
+    /// <summary>卸载时断开按键按钮的回调。</summary>
+    internal static void Remove()
+    {
+        if (captureButton is { } button)
+        {
+            button.OnClicked = null;
+        }
+
+        captureButton = null;
+        capturing = false;
+        currentConfig = null;
+        resetters.Clear();
     }
 
     /// <summary>按键名被外部改动（重置设置等）时刷新按钮文字。</summary>

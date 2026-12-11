@@ -1,34 +1,53 @@
-编辑工作班次时长（C#）
+﻿[h1]编辑工作班次时长（C#）[/h1]
 
-由AI辅助开发，个人负责编辑、审阅与调试，介意请勿使用
-目前的代码与内容已经按照官方插件系统（IBarotraumaPlugin）重新组织，不再依赖 Lua For Barotrauma，直接由游戏原生插件加载器载入编译好的 .dll
+由AI辅助开发，个人负责编辑、审阅与调试，介意请勿使用。
+目前的代码与内容已经按照官方插件系统（IBarotraumaPlugin）重新组织，不再依赖 Lua For Barotrauma，直接由游戏原生插件加载器载入编译好的.dll。
 
-须知：Mod中使用".dll"是存在风险的，这一点在游戏界面中也会提醒
-外部审阅代码可以访问Github：https://github.com/chunhaqiushif/EditWorkShiftsTime
-游戏内审阅请在提示的位置展开Mod并点击反编译选项来查看代码
+须知：Mod中使用.dll是存在风险的，这一点在游戏界面中也会提醒。
+外部审阅代码可以访问Github：[url=https://github.com/chunhaqiushif/EditWorkShiftsTime]https://github.com/chunhaqiushif/EditWorkShiftsTime[/url]
+游戏内审阅请在提示的位置展开Mod并点击反编译选项来查看代码。
 
-1.可以设置1个工作班次的时间长度（10~60mins），并同步给服务器的所有人
-如果发现玩家之间工作时长不一致，可以手动同步请输入指令：syncworkshifts
-2. 在航线左上角补充了工作班次剩余时间
-3. 添加了跳过当前班次并重新加载哨站的按钮
+[h2]功能[/h2]
+[olist]
+[*]可以设置1个工作班次的时间长度（10~60mins），并同步给服务器的所有人。
+[*]在按钮、航线左上角补充了工作班次剩余时间。
+[*]添加了跳过当前班次并重新加载哨站的按钮。
+[*]冻结哨站的燃料消耗，改为回合结算；当潜艇对接在哨站时也会冻结燃料消耗。
+[*]在哨站内，每度过一个工作班次就会立刻结算一次研究点数。
+[*]添加了选项：锁定船员生成在潜艇、居民生成在哨站。
+[/olist]
 
-**mod当前正在进行测试，如果有任何问题请告诉我**
+[h2]可用的测试指令[/h2]
+[code]ownthisoutpost[/code]用于直接占领当前停靠的哨站（需要开启作弊指令）。
+[code]finishoutpostresearchnow[/code]用于直接完成当前哨站的研究（需要开启作弊指令）。
+[code]syncworkshifts[/code]用于手动同步所有人的工作班次情况（如果出现问题的话可以使用）。
 
-----------------------------------------------------
+[b]mod当前正在进行测试，如果有任何问题请告诉我[/b]
 
-Edit work shift duration (C#)
+[hr][/hr]
+
+[h1]Edit work shift duration (C#)[/h1]
 
 Developed with AI assistance; editing, review and debugging are handled by me. Please do not use this mod if that bothers you.
-The code and content have been reorganized around the official plugin system (IBarotraumaPlugin). It no longer depends on Lua For Barotrauma; the compiled ".dll" is loaded directly by the game's native plugin loader.
+The code and content have been reorganized around the official plugin system (IBarotraumaPlugin). It no longer depends on Lua For Barotrauma; the compiled .dll is loaded directly by the game's native plugin loader.
 
 Please note: using .dll files in a mod carries risks, and the game warns about this in its own UI.
-To review the code externally, visit GitHub: https://github.com/chunhaqiushif/EditWorkShiftsTime
+To review the code externally, visit GitHub: [url=https://github.com/chunhaqiushif/EditWorkShiftsTime]https://github.com/chunhaqiushif/EditWorkShiftsTime[/url]
 To review it in-game, expand the mod at the prompt and click the decompile option to view the code.
 
-1.You can set the duration of a work shift(10~60mins) and sync it to everyone on the server.
-If you find that work durations are inconsistent among players, you can manually sync. Please enter the command: syncworkshifts
-2.Added the remaining time of the work shift in the upper left corner of the route
-3.Added a button to skip the current shift and reload the outpost
+[h2]Features[/h2]
+[olist]
+[*]You can set the duration of a work shift (10~60 mins) and sync it to everyone on the server.
+[*]Added the remaining work shift time to the buttons and the upper-left corner of the route.
+[*]Added a button to skip the current shift and reload the outpost.
+[*]Froze the outpost's fuel consumption and changed it to round-based settlement; fuel consumption is also frozen when the submarine is docked at the outpost.
+[*]Inside the outpost, research points are settled immediately after each work shift.
+[*]Added an option to lock crew spawning to the submarine and residents spawning to the outpost.
+[/olist]
 
+[h2]Available test commands[/h2]
+[code]ownthisoutpost[/code] - used to directly capture the currently docked outpost (cheat commands must be enabled).
+[code]finishoutpostresearchnow[/code] - used to directly complete the current outpost's research (cheat commands must be enabled).
+[code]syncworkshifts[/code] - used to manually sync everyone's work shift status (can be used if problems occur).
 
-The mod is currently undergoing testing; please let me know if you encounter any issues.
+[b]The mod is currently undergoing testing; please let me know if you encounter any issues.[/b]

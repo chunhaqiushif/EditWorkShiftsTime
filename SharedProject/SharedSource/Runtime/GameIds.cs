@@ -33,6 +33,7 @@ internal static partial class PluginCore
     {
         internal const string PersistentOutpostData = "HomeAndHarbor.PersistentOutpostData";
         internal const string OutpostDwellerManager = "HomeAndHarbor.OutpostDwellerManager";
+        internal const string WorkstationComponent = "HomeAndHarbor.WorkstationComponent";
         internal const string ResourceGenerator = "HomeAndHarbor.ResourceGenerator";
         internal const string OutpostManagementUI = "HomeAndHarbor.OutpostManagementUI";
         internal const string OutpostResourcesUI = "HomeAndHarbor.OutpostResourcesUI";

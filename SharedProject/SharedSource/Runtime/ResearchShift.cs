@@ -187,12 +187,12 @@ internal static partial class PluginCore
     {
         try
         {
-            bool produces = ProducesResearchPoints(__instance);
-            bool allow = manualTick
-                         || Plugin.Config?.ResearchBilledPerShift != true
-                         || !produces;
+            if (manualTick || Plugin.Config?.ResearchBilledPerShift != true)
+            {
+                return true;
+            }
 
-            return allow;
+            return !ProducesResearchPoints(__instance);
         }
         catch (Exception e)
         {

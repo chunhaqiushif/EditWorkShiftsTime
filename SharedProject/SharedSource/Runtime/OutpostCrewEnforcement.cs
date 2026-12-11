@@ -15,6 +15,7 @@ internal static partial class PluginCore
 
     private static bool enforcementPending;
     private static float enforcementAt;
+    private static bool loggedApiMissing;
 
     private static MethodInfo? getOutpostDataMethod;
     private static PropertyInfo? outpostIsOwnedProperty;
@@ -25,20 +26,13 @@ internal static partial class PluginCore
     /// <summary>回合开始时登记一次延迟执行；只在权威端且选项开启时登记。</summary>
     internal static void ScheduleOutpostCrewEnforcement()
     {
-        if (!IsAuthority)
+        if (!IsAuthority || Plugin.Config?.StrictOutpostCrew != true)
         {
-            return;
-        }
-
-        if (Plugin.Config?.StrictOutpostCrew != true)
-        {
-            VerifyLog.Write("[dweller] not scheduled: setting off");
             return;
         }
 
         enforcementPending = true;
         enforcementAt = (float)Timing.TotalTimeUnpaused + EnforcementDelay;
-        VerifyLog.Write($"[dweller] scheduled in {EnforcementDelay:0.0}s");
     }
 
     /// <summary>到期后执行一次纠正。</summary>
@@ -58,7 +52,6 @@ internal static partial class PluginCore
         catch (Exception e)
         {
             LogError("Outpost crew enforcement failed: " + e.Message);
-            VerifyLog.Write("[dweller] failed: " + e.Message);
         }
     }
 
@@ -69,40 +62,34 @@ internal static partial class PluginCore
             || Level.Loaded?.StartLocation is not { } location
             || Level.Loaded.StartOutpost is not { } outpost)
         {
-            VerifyLog.Write("[dweller] skipped: not at an outpost level");
             return;
         }
 
         if (!TryResolveDwellerApi())
         {
-            VerifyLog.Write("[dweller] skipped: Home & Harbor dweller API not resolved");
+            if (!loggedApiMissing)
+            {
+                loggedApiMissing = true;
+                LogError("Outpost dweller API unavailable; strict outpost crew spawn skipped.");
+            }
+
             return;
         }
 
         object? data = getOutpostDataMethod!.Invoke(null, new object[] { location });
-        if (data is null)
+        if (data is null || outpostIsOwnedProperty!.GetValue(data) is not true)
         {
-            VerifyLog.Write("[dweller] skipped: no persistent outpost data");
-            return;
-        }
-
-        if (outpostIsOwnedProperty!.GetValue(data) is not true)
-        {
-            VerifyLog.Write("[dweller] skipped: outpost is not owned by the player");
             return;
         }
 
         object? manager = dwellerManagerField!.GetValue(data);
         if (manager is null)
         {
-            VerifyLog.Write("[dweller] skipped: dweller manager unavailable");
             return;
         }
 
         CrewManager? crew = GameMain.GameSession?.CrewManager;
         int spawnIndex = 0;
-        int dwellers = 0;
-        int moved = 0;
 
         foreach (Character character in Character.CharacterList)
         {
@@ -116,37 +103,22 @@ internal static partial class PluginCore
                 continue;
             }
 
-            dwellers++;
-            string before = character.Submarine?.Info?.Name ?? "none";
-            bool relocated = false;
-
             try
             {
                 Invoke(clearAIStateMethod!, manager, character);
-
-                try { character.Info?.SaveOrderData(); }
-                catch (Exception e) { VerifyLog.Write($"[dweller] save orders failed for {character.Name}: {e.Message}"); }
+                character.Info?.SaveOrderData();
 
                 if (character.Submarine != outpost
                     && TryGetSpawnPosition(crew, character, ref spawnIndex, out Vector2 position))
                 {
                     character.TeleportTo(position);
-                    relocated = true;
-                    moved++;
                 }
             }
             catch (Exception e)
             {
-                VerifyLog.Write($"[dweller] {character.Name} failed: {e.Message}");
-                continue;
+                LogError($"Failed to relocate outpost dweller {character.Name}: {e.Message}");
             }
-
-            VerifyLog.Write(
-                $"[dweller] {character.Name}: orders cleared, submarine {before} -> {character.Submarine?.Info?.Name ?? "none"}"
-                + (relocated ? ", teleported" : string.Empty));
         }
-
-        VerifyLog.Write($"[dweller] done: dwellers={dwellers} moved={moved}");
     }
 
     /// <summary>取一个哨站船员出生点；没有出生点时返回 false。</summary>
@@ -193,7 +165,6 @@ internal static partial class PluginCore
         Type? managerType = FindTypeInAssemblies(TypeNames.OutpostDwellerManager);
         if (dataType is null || managerType is null)
         {
-            VerifyLog.Write($"[dweller] api missing: data={dataType is not null} manager={managerType is not null}");
             return false;
         }
 
@@ -202,13 +173,6 @@ internal static partial class PluginCore
         dwellerManagerField = dataType.GetField("DwellerManager", Any);
         findDwellerMethod = managerType.GetMethod("FindDwellerInfo", Any);
         clearAIStateMethod = managerType.GetMethod("ClearAIState", Any);
-
-        VerifyLog.Write(
-            $"[dweller] api: dataMethod={getOutpostDataMethod is not null}"
-            + $" owned={outpostIsOwnedProperty is not null}"
-            + $" managerField={dwellerManagerField is not null}"
-            + $" find={findDwellerMethod is not null}(static={findDwellerMethod?.IsStatic})"
-            + $" clear={clearAIStateMethod is not null}(static={clearAIStateMethod?.IsStatic})");
 
         return getOutpostDataMethod is not null
                && outpostIsOwnedProperty is not null

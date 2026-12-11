@@ -1,4 +1,4 @@
-using Barotrauma;
+﻿using Barotrauma;
 using HarmonyLib;
 
 namespace EditWorkShiftsTime;
@@ -24,13 +24,10 @@ internal static class CrewSpawnPatch
             // 任务要求“在哨站内重生”时保留原版行为
             if (!isInitialSpawn && MissionForcesRespawnInOutpost())
             {
-                VerifyLog.Write("[spawn] respawn kept at outpost: mission forces it");
                 return true;
             }
 
             __result = false;
-            VerifyLog.Write(
-                $"[spawn] ShouldSpawnCrewInsideOutpost({(isInitialSpawn ? "initial" : "respawn")}) -> false");
             return false;
         }
         catch (Exception e)

@@ -22,7 +22,6 @@ public partial class Plugin : IBarotraumaPlugin
 
     public void Init()
     {
-        VerifyLog.Init();
         PluginCore.Log("Edit Work Shifts Duration loaded");
 
         Config = new WorkShiftSettings(PluginServiceProvider.GetService<ISettingsService>());

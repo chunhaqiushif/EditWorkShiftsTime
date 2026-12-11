@@ -116,7 +116,7 @@ internal static partial class PluginCore
 
     /// <summary>乙醇瓶条件值下降是否应被拦截（冻结期间不允许自然消耗）。</summary>
     internal static bool ShouldSuppressConditionWrite(Item item, float value)
-        => value < item.Condition && frozenBottles.Contains(item);
+        => frozenBottles.Count > 0 && value < item.Condition && frozenBottles.Contains(item);
 
     /// <summary>本回合开始或回合结束时重置结算锚点。</summary>
     internal static void ResetFuelBillingState()

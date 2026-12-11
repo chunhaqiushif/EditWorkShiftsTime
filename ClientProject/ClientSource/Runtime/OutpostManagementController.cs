@@ -104,7 +104,7 @@ internal static class OutpostManagementController
     /// <summary>解析 DLC 界面类型；失败时按间隔重试，避免每帧遍历程序集。</summary>
     private static bool TryResolveUi()
     {
-        if (uiType is not null)
+        if (instanceField is not null && toggleOpenMethod is not null)
         {
             return true;
         }
@@ -117,15 +117,16 @@ internal static class OutpostManagementController
 
         nextResolveAttempt = now + ResolveRetryInterval;
 
-        if (PluginCore.FindTypeInAssemblies(PluginCore.TypeNames.OutpostManagementUI) is not { } type)
+        uiType ??= PluginCore.FindTypeInAssemblies(PluginCore.TypeNames.OutpostManagementUI);
+        if (uiType is null)
         {
             return false;
         }
 
-        uiType = type;
-        instanceField = type.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
-        isOpenField = type.GetField("isOpen", BindingFlags.Public | BindingFlags.Instance);
-        toggleOpenMethod = type.GetMethod("ToggleOpen", BindingFlags.Public | BindingFlags.Instance);
-        return toggleOpenMethod is not null;
+        instanceField ??= uiType.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
+        isOpenField ??= uiType.GetField("isOpen", BindingFlags.Public | BindingFlags.Instance);
+        toggleOpenMethod ??= uiType.GetMethod("ToggleOpen", BindingFlags.Public | BindingFlags.Instance);
+
+        return instanceField is not null && toggleOpenMethod is not null;
     }
 }

@@ -12,6 +12,7 @@ public partial class Plugin
         OutpostShiftButton.Install(hooks);
         OutpostShiftHud.Install(hooks);
         OutpostManagementController.Install(hooks);
+        OutpostResourceLabelPatch.InstallWithRetry(hooks);
 
         OutpostKeySetting.LoadStored();
         OutpostKeySetting.AfterLoad();

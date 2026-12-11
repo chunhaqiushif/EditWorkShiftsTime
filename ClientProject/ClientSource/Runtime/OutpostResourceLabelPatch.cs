@@ -1,4 +1,5 @@
 ﻿using Barotrauma;
+using Barotrauma.Plugins;
 using HarmonyLib;
 using System.Collections;
 using System.Reflection;
@@ -59,6 +60,20 @@ internal static class OutpostResourceLabelPatch
 
     private static bool resolved;
 
+    /// <summary>解析失败后的重试间隔（秒）。</summary>
+    private const float ResolveRetryInterval = 3f;
+
+    private static float nextResolveAttempt;
+
+    private static bool loggedTargetMissing;
+
+    /// <summary>DLC 可能晚于本插件加载：每帧重试安装，成功后仅剩一次布尔判断。</summary>
+    internal static void InstallWithRetry(ISimpleHookService hooks)
+    {
+        Install();
+        hooks.RegisterHook<PluginOnPreUpdateDelegate>((float _) => Install());
+    }
+
     internal static void Install()
     {
         if (patched)
@@ -77,7 +92,12 @@ internal static class OutpostResourceLabelPatch
                 "GetResourceIndicatorLabel", BindingFlags.NonPublic | BindingFlags.Instance);
             if (target is null)
             {
-                PluginCore.LogError("Resource indicator label patch skipped: target method not found.");
+                if (!loggedTargetMissing)
+                {
+                    loggedTargetMissing = true;
+                    PluginCore.LogError("Resource indicator label patch skipped: target method not found.");
+                }
+
                 return;
             }
 
@@ -299,20 +319,30 @@ internal static class OutpostResourceLabelPatch
     {
         if (resolved)
         {
-            return uiType is not null;
+            return true;
         }
 
-        resolved = true;
-
-        uiType = PluginCore.FindType(PluginCore.TypeNames.OutpostManagementUI);
-        outpostDataType = PluginCore.FindType(PluginCore.TypeNames.PersistentOutpostData);
-        Type? generatorType = PluginCore.FindType(PluginCore.TypeNames.ResourceGenerator);
-        Type? resourcesUiType = PluginCore.FindType(PluginCore.TypeNames.OutpostResourcesUI);
-
-        if (uiType is null || outpostDataType is null || generatorType is null || resourcesUiType is null)
+        float now = (float)Timing.TotalTimeUnpaused;
+        if (now < nextResolveAttempt)
         {
             return false;
         }
+
+        nextResolveAttempt = now + ResolveRetryInterval;
+
+        Type? managementUiType = PluginCore.FindType(PluginCore.TypeNames.OutpostManagementUI);
+        Type? outpostDataCandidate = PluginCore.FindType(PluginCore.TypeNames.PersistentOutpostData);
+        Type? generatorType = PluginCore.FindType(PluginCore.TypeNames.ResourceGenerator);
+        Type? resourcesUiType = PluginCore.FindType(PluginCore.TypeNames.OutpostResourcesUI);
+
+        if (managementUiType is null || outpostDataCandidate is null
+            || generatorType is null || resourcesUiType is null)
+        {
+            return false;
+        }
+
+        uiType = managementUiType;
+        outpostDataType = outpostDataCandidate;
 
         instanceField = uiType.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
         updateIndicatorsMethod = uiType.GetMethod(
@@ -340,7 +370,17 @@ internal static class OutpostResourceLabelPatch
         producedIdentifierProperty = producedType?.GetProperty("Identifier", BindingFlags.Public | BindingFlags.Instance);
         producedAmountProperty = producedType?.GetProperty("Amount", BindingFlags.Public | BindingFlags.Instance);
 
-        return generationMethod is not null && formatAmountMethod is not null;
+        bool ready = instanceField is not null
+                     && generationMethod is not null
+                     && formatAmountMethod is not null
+                     && getOutpostDataMethod is not null
+                     && isPlayerOwnedProperty is not null
+                     && resourceGeneratorsField is not null
+                     && producedResourcesField is not null
+                     && producedIdentifierProperty is not null;
+
+        resolved = ready;
+        return ready;
     }
 
     /// <summary>

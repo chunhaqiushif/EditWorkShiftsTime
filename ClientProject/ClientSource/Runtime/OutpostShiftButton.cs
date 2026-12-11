@@ -158,20 +158,22 @@ internal static class OutpostShiftButton
     /// <summary>解析 DLC 的哨站管理界面类型（该类型不可在编译期引用）。</summary>
     private static bool TryResolveType()
     {
-        if (uiType is not null)
+        if (instanceField is not null && saveButtonField is not null)
         {
             return true;
         }
 
-        if (PluginCore.FindTypeInAssemblies(PluginCore.TypeNames.OutpostManagementUI) is not { } type)
+        uiType ??= PluginCore.FindTypeInAssemblies(PluginCore.TypeNames.OutpostManagementUI);
+        if (uiType is null)
         {
             return false;
         }
 
-        uiType = type;
-        instanceField = type.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
-        saveButtonField = type.GetField("saveAndReloadLevelButton", BindingFlags.Instance | BindingFlags.NonPublic);
-        return true;
+        instanceField ??= uiType.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
+        saveButtonField ??= uiType.GetField(
+            "saveAndReloadLevelButton", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        return instanceField is not null && saveButtonField is not null;
     }
 
     private static GUIButton? GetSaveButton()
